@@ -11,7 +11,7 @@ cp addin.manifest LICENSE remove.sh WebMixer.lua WebMixer.ini web/* build/arm64/
 # the log page compares the files on the MPC with these
 sum() { echo "$(sha256sum "$1" | cut -d' ' -f1) $2"; }
 {
-    echo "Live Web Mixer $V"
+    echo "$V"
     sum WebMixer.lua "/nvme/MPC Documents/Devices/WebMixer/WebMixer.lua"
     for f in WebMixer.lua live-web-mixer.so $(cd web && ls); do sum "package/$f" "/data/mpc-addins/webmixer/$f"; done
 } > package/build.txt
