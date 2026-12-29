@@ -9,6 +9,8 @@ http://<address of the MPC>:8616/webmixer/#clips    the clips
 http://<address of the MPC>:8616/webmixer/#both     both
 ```
 
+![Clips and mixer in the browser](docs/images/mixer.png)
+
 What everything does: [the mixer](docs/MIXER.md), [the clips](docs/CLIPS.md).
 
 > **There is no password.** Who can open the page can move the faders and delete tracks and clips. After the installation only the MPC itself
