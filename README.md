@@ -19,7 +19,7 @@ What everything does: [the mixer](docs/MIXER.md), [the clips](docs/CLIPS.md).
 > **It uses undocumented parts of the MPC software**, through the Live Library. It is made for MPC OS 3.10 and 3.11 and tested on an MPC Live III with
 > 3.11.0.12. With another MPC OS parts of it will probably not work until there is an update. Save your project first.
 
-> **Do not install it next to mpc-oxi-e16 v1.9.3 or older.** Those bring a web server of their own on the same port. The next version of mpc-oxi-e16 works with this one.
+> **Do not install it next to mpc-oxi-e16 v1.9.3 or older.** Those bring a web server of their own on the same port. Update to [v2.0.0](https://github.com/JoeKays/mpc-oxi-e16/releases/latest) with its `OXIE16Setup` first, that one works with it.
 
 ## Install
 
