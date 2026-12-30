@@ -14,7 +14,7 @@ http://<address of the MPC>:8616/webmixer/#both     both
 What everything does: [the mixer](docs/MIXER.md), [the clips](docs/CLIPS.md).
 
 > **There is no password.** Who can open the page can move the faders and delete tracks and clips. After the installation only the MPC itself
-> can open it, until you [open it for your network](https://github.com/JoeKays/mpc-live-web-server#who-can-open-the-pages).
+> can open it, until you allow it on the MPC or [open it for your network](https://github.com/JoeKays/mpc-live-web-server#who-can-open-the-pages).
 
 > **It uses undocumented parts of the MPC software**, through the Live Library. It is made for MPC OS 3.10 and 3.11 and tested on an MPC Live III with
 > 3.11.0.12. With another MPC OS parts of it will probably not work until there is an update. Save your project first.
@@ -44,21 +44,19 @@ You need an MPC with 64-bit software (Gen2) and root access over SSH.
 > **The Plugin Manager on the MPC does not install what this one needs.** Install **Live Library** and **Live Web Server** there yourself.
 
 1. Install Live Library, Live Web Server and Live Web Mixer
-2. The pages are closed for your network at first, and the Plugin Manager does not ask. Save your project, then open them once from a computer over SSH
-   (this restarts MPC, and there is no password: everybody in the network can use them then):
+2. On the MPC switch on `Preferences > Enhancements > Unverified Controller Scripts` and restart it. The script of the mixer has no checksum of Akai
+3. The MPC asks on its screen whether your network may open the pages. Press `OK`, and once more in the second window. Then it shows the address.
+   There is no password: everybody in the network can use them then. The button `MENU` means no
+4. Open the address in a browser, or `http://<address of the MPC>:8616/webmixer/`
 
-   ```
-   ssh root@<address of the MPC> "sed -i 's/^bind=.*/bind=0.0.0.0/' /data/mpc-addins/live-web-server/live-web-server.conf && systemctl restart acvs"
-   ```
-3. On the MPC switch on `Preferences > Enhancements > Unverified Controller Scripts` and restart it. The script of the mixer has no checksum of Akai
-4. Open `http://<address of the MPC>:8616/webmixer/`
+No question? [How to open the pages later](https://github.com/JoeKays/mpc-live-web-server#who-can-open-the-pages).
 
 ### By hand
 
 Install these, in this order:
 
 1. [Live Library](https://github.com/JoeKays/mpc-live-library)
-2. [Live Web Server](https://github.com/JoeKays/mpc-live-web-server) 0.1.1 or newer. Its installer asks whether your network may open the pages
+2. [Live Web Server](https://github.com/JoeKays/mpc-live-web-server) 0.2.0 or newer. Its installer asks whether your network may open the pages, otherwise the MPC does later
 3. Live Web Mixer: unpack the zip of a [release](https://github.com/JoeKays/mpc-live-web-mixer/releases) on the MPC and run `sh install.sh` in its folder
 4. `Unverified Controller Scripts` as above
 

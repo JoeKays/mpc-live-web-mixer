@@ -16,7 +16,7 @@ sum() { echo "$(sha256sum "$1" | cut -d' ' -f1) $2"; }
     for f in WebMixer.lua live-web-mixer.so $(cd web && ls); do sum "package/$f" "/data/mpc-addins/webmixer/$f"; done
 } > package/build.txt
 python3 "$MPC_VST/tools/release_addin.py" --dir package --version "$V" --repo JoeKays/mpc-live-web-mixer --license MIT -o dist \
-    --depends "live-library>=0.1.0" --depends "live-web-server>=0.1.1" \
-    --about "All channels and clips of the MPC in a browser, for tablets, phones and computers. No password; closed for the network until you open it." \
+    --depends "live-library>=0.1.0" --depends "live-web-server>=0.2.0" \
+    --about "All channels and clips of the MPC in a browser, for tablets, phones and computers. No password; closed for the network until you allow it on the MPC." \
     --requires "An MPC with 64-bit software (Gen2); tested on the MPC Live III with MPC OS 3.11. Unverified Controller Scripts on (Preferences, Enhancements)"
 python3 "$MPC_VST/tools/catalog_check.py" dist/*.zip --catalog --expect-id webmixer --expect-repo JoeKays/mpc-live-web-mixer
