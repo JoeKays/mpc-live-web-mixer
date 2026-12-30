@@ -382,18 +382,29 @@
     { key: 'stems', go: 5, bit: 2, name: 'Tracks', what: 'Track recorder', fails: null, err: { 1: 'no channel with the insert Track Rec was found.', 2: 'the folder for recordings cannot be written.', 3: 'not enough memory.', 5: FULL_DRIVE, 6: 'the last recording is still being finished.', 8: 'no channel is switched on. Tap File on the channels to record.' } },
     { key: 'master', go: 6, bit: 1, name: 'Outputs', what: 'Output recorder', fails: null, err: { 0: 'the Live Output Recorder is missing or too old.', 1: 'no sound was played yet.', 4: 'not enough memory.', 5: 'the folder for recordings cannot be written.', 7: FULL_DRIVE, 9: 'the audio output was closed.' } },
   ];
+  // Only the newest value of a number goes to the MPC: stop and play share one, every other button has its own, else two quick taps on
+  // different buttons are one. The recorders are told what to do, not to change over: a tap too many or too late does no harm.
+  function go(x) {
+    const r = RECS.find((y) => y.go === x);
+    Live.mix(OP.go, x < 3 ? 0 : x, r ? 4 + 2 * x + (Live.data.rec & r.bit ? 0 : 1) : x);
+  }
   let failed = '', failedAt = 0, said = null;
   let rolling = false;                                        // the track recorder runs: no switching now
   const sets = (e, name, v) => { if (e.getAttribute(name) !== v) e.setAttribute(name, v); };     // this runs with every picture: write only what changed
+  function title() {                                          // a recording can be seen in the tab too
+    const t = (Live.data && Live.data.rec ? '\u25CF Recording: ' : '') + 'Live Web Mixer' + (view === 'mixer' ? '' : ': ' + VIEWS[view]);
+    if (document.title !== t) document.title = t;
+  }
   function take(mix) {
     rolling = !!(Live.data.rec & 2);
+    title();
     for (const r of RECS) {
       const t = mix[r.key], b = $('mx-go').querySelector(`[data-go="${r.go}"]`), on = !!(Live.data.rec & r.bit);
       b.hidden = !t; b.classList.toggle('on', on); sets(b, 'aria-pressed', String(on)); sets(b, 'aria-label', 'Record ' + r.name);
       if (!t) continue;
       const text = on ? `\u25CF ${Math.floor(t[0] / 60)}:${String(t[0] % 60).padStart(2, '0')}` : '\u25CF ' + r.name;
       if (b.textContent !== text) b.textContent = text;
-      if (r.fails !== null && t[3] !== r.fails) { failed = r.what + ': ' + (r.err[t[2]] || 'the recorder does not answer (error ' + t[2] + ').'); failedAt = performance.now(); }
+      if (r.fails !== null && t[3] !== r.fails) { failed = r.what + ': ' + (r.err[t[2]] || 'the recorder does not answer (error ' + t[2] + ').') + RECS.map((y) => y !== r && Live.data.rec & y.bit ? ' The ' + y.what.toLowerCase() + ' is running.' : '').join(''); failedAt = performance.now(); }
       r.fails = t[3];
     }
     for (const [x, on] of [[1, mix.play], [3, mix.rec], [4, mix.dub]]) {
@@ -554,7 +565,7 @@
     view = v; since = performance.now(); selected = null; Clips.reset();
     for (const x of Object.keys(VIEWS)) $('mixer').classList.toggle('v-' + x, x === v);
     for (const b of $('mx-view').children) { b.classList.toggle('on', b.dataset.view === v); b.setAttribute('aria-pressed', String(b.dataset.view === v)); }
-    document.title = 'Live Web Mixer' + (v === 'mixer' ? '' : ': ' + VIEWS[v]);
+    title();
     split(high);
     if (Live.data && Live.data.mix) Clips.take(Live.data.mix, strips);
     if (open) ask();
@@ -569,9 +580,10 @@
     $('mixer').classList.toggle('locked', x);
   }
   function note() {
+    if (document.hidden) return;
     const st = Live.status, mix = Live.data && Live.data.mix, old = st === 'on' && (!mix || view !== 'mixer' && !Clips.there()) && performance.now() - since > 4000;
     const text = st === 'connecting' ? 'Looking for the MPC...' : st === 'lost' ? 'No connection to the MPC. It is tried again all the time.'
-      : old ? 'The MPC does not send ' + (mix ? 'clip' : 'mixer') + ' data. The script WebMixer.lua there is from another version, run the installer again.' : mix && mix.pop ? 'A window is open on the MPC. This page waits until it is closed.' : mix ? '' : 'Reading the channels...';
+      : old ? 'The MPC does not send ' + (mix ? 'clip' : 'mixer') + ' data. The script WebMixer.lua there is from another version, run the installer again.' : mix && mix.pop ? 'A window is open on the MPC. This page waits until it is closed.' : mix || strips.size && performance.now() - since < 2000 ? '' : 'Reading the channels...';
     if (failed && performance.now() - failedAt > 10000) failed = '';
     const say = text || failed;
     if ($('mx-note').textContent !== say) $('mx-note').textContent = $('mx-note').title = say;
@@ -594,8 +606,8 @@
       $('mx-groups').append(...GROUPS.map(([t, g]) => { const b = h('button', { type: 'button' }, t); b.addEventListener('click', () => jump(g)); return b; }));
       $('mx-jump').append(...GROUPS.map(([t], i) => h('option', { value: String(i) }, t)));
       $('mx-jump').addEventListener('change', (ev) => { const i = +ev.target.value; ev.target.blur(); jump(GROUPS[i][1]); });
-      for (const b of $('mx-go').children) b.addEventListener('click', () => Live.mix(OP.go, 0, +b.dataset.go));
-      $('mx-add').addEventListener('change', (ev) => { if (ev.target.value) Live.mix(OP.go, 0, +ev.target.value); ev.target.value = ''; ev.target.blur(); });
+      for (const b of $('mx-go').children) b.addEventListener('click', () => go(+b.dataset.go));
+      $('mx-add').addEventListener('change', (ev) => { if (ev.target.value) go(+ev.target.value); ev.target.value = ''; ev.target.blur(); });
       menu([]);
       $('mx-route').addEventListener('click', (ev) => { if (ev.target === $('mx-route')) $('mx-route').close(); });
       let due = null;
@@ -613,6 +625,8 @@
   $('mx-exit').addEventListener('click', () => { location.href = '../e16layout/'; });
   Live.there('e16layout').then((yes) => { $('mx-exit').hidden = !yes; });
   Live.listen(update);
+  // A hidden page does not ask, so the MPC stops sending the channels. Back again: ask at once, and that break is no missing data
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && open) { since = performance.now(); if (Live.status === 'on') ask(); note(); } });
   start(wanted());
   Live.connect();
 })();
