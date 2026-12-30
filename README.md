@@ -37,12 +37,32 @@ This is one of seven projects for the MPC. Take only what you need, they find ea
 
 ## Install
 
-You need an MPC with 64-bit software (Gen2) and root access over SSH. Install these, in this order:
+You need an MPC with 64-bit software (Gen2) and root access over SSH.
+
+### With the Plugin Manager
+
+> **The Plugin Manager on the MPC does not install what this one needs.** Install **Live Library** and **Live Web Server** there yourself.
+
+1. Install Live Library, Live Web Server and Live Web Mixer
+2. The pages are closed for your network at first, and the Plugin Manager does not ask. Save your project, then open them once from a computer over SSH
+   (this restarts MPC, and there is no password: everybody in the network can use them then):
+
+   ```
+   ssh root@<address of the MPC> "sed -i 's/^bind=.*/bind=0.0.0.0/' /data/mpc-addins/live-web-server/live-web-server.conf && systemctl restart acvs"
+   ```
+3. On the MPC switch on `Preferences > Enhancements > Unverified Controller Scripts` and restart it. The script of the mixer has no checksum of Akai
+4. Open `http://<address of the MPC>:8616/webmixer/`
+
+### By hand
+
+Install these, in this order:
 
 1. [Live Library](https://github.com/JoeKays/mpc-live-library)
 2. [Live Web Server](https://github.com/JoeKays/mpc-live-web-server) 0.1.1 or newer. Its installer asks whether your network may open the pages
 3. Live Web Mixer: unpack the zip of a [release](https://github.com/JoeKays/mpc-live-web-mixer/releases) on the MPC and run `sh install.sh` in its folder
-4. On the MPC switch on `Preferences > Enhancements > Unverified Controller Scripts` and restart it. The script of the mixer has no checksum of Akai
+4. `Unverified Controller Scripts` as above
+
+### Goes well with it
 
 The page works better with these, but does not need them:
 
