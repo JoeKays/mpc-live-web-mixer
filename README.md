@@ -65,7 +65,8 @@ Install these, in this order:
 The page works better with these, but does not need them:
 
 - [Live Track Recorder](https://github.com/JoeKays/mpc-live-track-recorder): `Tracks` records one file per channel
-- [Live Output Recorder](https://github.com/JoeKays/mpc-live-output-recorder): `Outputs` records the outputs, and their meters
+- [Live Output Recorder](https://github.com/JoeKays/mpc-live-output-recorder): `Outputs` records the outputs, and their meters.
+  On the Live III it needs the patch *restore addins after a reboot* of OpenMPC, the mixer itself does not
 - [OXI E16](https://github.com/JoeKays/mpc-oxi-e16): works side by side with the mixer
 
 `sh /data/mpc-addins/webmixer/uninstall.sh` removes it. The templates of `+ Track` are yours, they stay in `MPC Documents/Devices/WebMixer/`.
