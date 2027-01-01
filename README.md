@@ -88,3 +88,8 @@ lua5.4 tests/test_mixer.lua   # the script against a stand-in for the MPC
 
 `WebMixer.lua` holds copies of four closures, between `BEGIN` and `END`. They come from the Live Library, the Live Web Server and
 [mpc-oxi-e16](https://github.com/JoeKays/mpc-oxi-e16).
+
+## Not from Akai
+
+No software or firmware of Akai Professional or inMusic is in this repository. This project is not connected with Akai Professional or inMusic and not
+endorsed by them. Akai Professional and MPC are trademarks of inMusic Brands, Inc.
