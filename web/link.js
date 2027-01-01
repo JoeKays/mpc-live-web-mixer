@@ -1,7 +1,7 @@
-// link.js -- the connection to the MPC: mpc-live-web-server sends the picture that WebMixer.lua makes, docs/PROTOCOL.md in mpc-oxi-e16 "Mixer" describes it.
+// link.js -- the connection to the MPC: mpc-live-web-server sends the picture that WebMixer.lua makes, docs/PROTOCOL.md describes it.
 (function () {
   'use strict';
-  const SILENT = 4000, KINDS = { xtd: 'Drum', xty: 'Keygroup', xtp: 'Plugin', xtm: 'MIDI', xtc: 'CV', xta: 'Audio' };   // KINDS in shared/newtrack.lua
+  const SILENT = 4000, KINDS = { xtd: 'Drum', xty: 'Keygroup', xtp: 'Plugin', xtm: 'MIDI', xtc: 'CV', xta: 'Audio' };   // KINDS in lib/newtrack.lua
   let es = null, onchange = () => {};
   const L = { data: null, at: 0, status: 'connecting' };     // status: connecting, on, lost
   // these were part of the page of OXIE16 once: what was set there stays

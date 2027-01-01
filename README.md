@@ -19,7 +19,8 @@ What everything does: [the mixer](docs/MIXER.md), [the clips](docs/CLIPS.md).
 > **It uses undocumented parts of the MPC software**, through the Live Library. It is made for MPC OS 3.10 and 3.11 and tested on an MPC Live III with
 > 3.11.0.12. With another MPC OS parts of it will probably not work until there is an update. Save your project first.
 
-> **Do not install it next to mpc-oxi-e16 v1.9.3 or older.** Those bring a web server of their own on the same port. Update to [v2.0.0](https://github.com/JoeKays/mpc-oxi-e16/releases/latest) with its `OXIE16Setup` first, that one works with it.
+> **Do not install it next to mpc-oxi-e16 v1.9.3 or older.** Those bring a web server of their own on the same port. Update to the [latest version](https://github.com/JoeKays/mpc-oxi-e16/releases/latest) with its `OXIE16Setup` first, that one works with it.
+> Your templates of `+ Track` from back then are in `MPC Documents/Devices/OXIE16/`: copy the files `track-template.*` and the folder `track-template_[TrackData]` to `WebMixer/` next to it.
 
 ## Works together with
 
@@ -84,10 +85,11 @@ mixer works without it, because the script is in its place then and starts the s
 sh build.sh arm64             # live-web-mixer.so, with docker
 bash test_starter.sh          # Linux with gcc
 lua5.4 tests/test_mixer.lua   # the script against a stand-in for the MPC
+node tests/test_link.js       # the connection of the page
 ```
 
-`WebMixer.lua` holds copies of four closures, between `BEGIN` and `END`. They come from the Live Library, the Live Web Server and
-[mpc-oxi-e16](https://github.com/JoeKays/mpc-oxi-e16).
+`WebMixer.lua` holds copies of four closures, between `BEGIN` and `END`: two from `lib/`, one of the Live Library and one of the Live Web Server.
+`python tools/embed-libs.py` brings them up to date. What page and script say to each other: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ## Not from Akai
 

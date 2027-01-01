@@ -1,7 +1,7 @@
 -- WebMixer.lua -- all channels and clips of the MPC in a browser, for tablets, phones and computers. Lua 5.3, MPC OS 3.10/3.11.
 -- A controller script without a port: the MPC loads it at every start, whatever is connected. It makes the picture for the page in
 -- web/, the web server is a program of its own (mpc-live-web-server). What the script API cannot do comes from the library (mpc-live-library).
--- The global table is named after this file. The blocks between BEGIN and END are copies (tools/embed-libs.py in mpc-oxi-e16).
+-- The global table is named after this file. The blocks between BEGIN and END are copies (tools/embed-libs.py).
 local NAME = "WebMixer"
 _G[NAME] = _G[NAME] or {}
 local S = _G[NAME]
@@ -61,7 +61,7 @@ local function faderGain(v)
   return 2 * v * v
 end
 
--- BEGIN tools/live-library/live-library.lua (do not edit here: tools/embed-libs.py)
+-- BEGIN mpc-live-library/live-library.lua (do not edit here: tools/embed-libs.py)
 S.lib = (function()
   local M = { INTERFACE = 3, PATHS = { "/data/mpc-addins/live-library/live-library.so" } }
   local fn, file
@@ -307,8 +307,8 @@ S.lib = (function()
   function M.removeTarget(q, n, param) return raw(32, 5, q, n - 1, param or EMPTY)[1] end -- the n-th of M.qlinks, -3 = it is another one now
   return M
 end)()
--- END tools/live-library/live-library.lua
--- BEGIN tools/live-web-server/live-web-server.lua (do not edit here: tools/embed-libs.py)
+-- END mpc-live-library/live-library.lua
+-- BEGIN mpc-live-web-server/live-web-server.lua (do not edit here: tools/embed-libs.py)
 S.host = (function()
   return function(lib, id)
     local W = { PROGRAMS = { "/data/mpc-addins/live-web-server/live-web-server" }, DIR = "/dev/shm/live-web-server/" .. id }
@@ -413,8 +413,8 @@ S.host = (function()
     return W
   end
 end)()
--- END tools/live-web-server/live-web-server.lua
--- BEGIN shared/newtrack.lua
+-- END mpc-live-web-server/live-web-server.lua
+-- BEGIN lib/newtrack.lua
 S.newtrack = (function()
   return function(env)
     local N = { KINDS = { { "Drum", "xtd" }, { "Keygroup", "xty" }, { "Plugin", "xtp" }, { "MIDI", "xtm" }, { "CV", "xtc" }, { "Audio", "xta" } } }
@@ -530,8 +530,8 @@ S.newtrack = (function()
     return N
   end
 end)()
--- END shared/newtrack.lua
--- BEGIN shared/levels.lua
+-- END lib/newtrack.lua
+-- BEGIN lib/levels.lua
 S.levels = (function()
   return function(env)
     local lib, log = env.lib, env.log
@@ -605,7 +605,7 @@ S.levels = (function()
     return L
   end
 end)()
--- END shared/levels.lua
+-- END lib/levels.lua
 
 -- ---------------------------------------------------------------- SUBMIXES, RETURNS, OUTPUTS
 -- masterTracks has them somewhere, depending on the project, so they are found by their type. At the start they come one after the
@@ -1591,7 +1591,7 @@ do
     X.slow = X.slow % #o + 1
     look(o[X.slow], true)
   end
-  -- The meters of the MPC itself (shared/levels.lua). X.outs walks through the channels anyway, so it brings the pages.
+  -- The meters of the MPC itself (lib/levels.lua). X.outs walks through the channels anyway, so it brings the pages.
   local near, rest = 0, 0
   X.lev = S.levels{ lib = S.lib, log = function(t) log("mixer: " .. t) end, strip = strip, clip = function(id) I.clip[id] = tick end }
   function S.gain(id)                                      -- of a channel: its fader, 0 when it is muted or not known yet
@@ -1730,7 +1730,7 @@ do
   end
 
   -- ---------------------------------------------------------------- the page
-  -- What it sends (mixer/web/link.js): "=m<what>.<channel> <value>", "=m1 <first channel> <how many>"
+  -- What it sends (web/link.js): "=m<what>.<channel> <value>", "=m1 <first channel> <how many>"
   local function hand()
     local function number(v, a, b)
       local n = math.tointeger(tonumber(v))

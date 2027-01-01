@@ -1,5 +1,5 @@
 // mixer.js -- the mixer page: every channel of the MPC with fader, meters, pan, sends, mute, solo, record arm and automation, all at once.
-// The data comes with the live picture (live.js, "mix"), docs/PROTOCOL.md in mpc-oxi-e16 "Mixer" describes it.
+// The data comes with the live picture (live.js, "mix"), docs/PROTOCOL.md describes it.
 (function () {
   'use strict';
   const Live = window.Live, Clips = window.Clips, $ = (id) => document.getElementById(id), FULL = 16383;
@@ -340,7 +340,7 @@
     oc: () => range(16, (i) => [i, 'Ch ' + (i + 1)]),
   };
   let tpls = '';
-  const KINDS = ['Drum', 'Keygroup', 'Plugin', 'MIDI', 'CV', 'Audio'];   // as in shared/newtrack.lua
+  const KINDS = ['Drum', 'Keygroup', 'Plugin', 'MIDI', 'CV', 'Audio'];   // as in lib/newtrack.lua
   function menu(have) {                                       // new tracks: from the templates there are
     const o = (value, text) => h('option', { value: String(value) }, text);
     $('mx-add').replaceChildren(o('', '+ Track'), ...KINDS.map((k, i) => have.includes(k) && o(8 + i, `New ${k} track from the template`)).filter(Boolean), o(7, 'Save the selected track as template'));

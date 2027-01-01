@@ -1,5 +1,5 @@
 // panel.js -- the small area beside the row launch bar: what one clip, its row or the arrangement, and its track can be told.
-// clips.js says which slot (Panel.show); the values come as "one" in the clip part of the live picture (docs/PROTOCOL.md in mpc-oxi-e16).
+// clips.js says which slot (Panel.show); the values come as "one" in the clip part of the live picture (docs/PROTOCOL.md).
 // All positions are pulses, shown as bars.beats.ticks.
 (function () {
   'use strict';

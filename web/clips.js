@@ -1,5 +1,5 @@
 // clips.js -- the clip matrix page, alone or above the mixer: one column per track, exactly as wide as its strip.
-// mixer.js brings the data ("clip" in the mixer's part of the live picture, docs/PROTOCOL.md in mpc-oxi-e16) and owns the page around it.
+// mixer.js brings the data ("clip" in the mixer's part of the live picture, docs/PROTOCOL.md) and owns the page around it.
 (function () {
   'use strict';
   const Live = window.Live, Panel = window.Panel, $ = (id) => document.getElementById(id);

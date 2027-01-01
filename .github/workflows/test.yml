@@ -5,4 +5,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -q && sudo apt-get install -yq lua5.4 && bash test_starter.sh && lua5.4 tests/test_mixer.lua
+      - run: sudo apt-get update -q && sudo apt-get install -yq lua5.4 lua-check && python3 tools/embed-libs.py --check && luacheck WebMixer.lua && bash test_starter.sh && lua5.4 tests/test_mixer.lua && node tests/test_link.js
