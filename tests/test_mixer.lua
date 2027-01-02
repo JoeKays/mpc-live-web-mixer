@@ -22,7 +22,7 @@ H.test("the mixer: all channels, alone and next to the script of the E16", funct
   local stem, busy, outs, armed = 0, 0, 0, {}
   local tpl, tpl2, ch, both
   local blocks, mapping, assigned, free = 0, 0, {}, nil
-  local opened, noWin, own = {}, nil, nil
+  local opened, noWin, own, heard, cooled = {}, nil, nil, nil, nil
   local wrote, deaf, sends, back, fxs, asked
   local routes, scans, waiting = {}, 0, 0                  -- { track name, output }
   local page = MM.page(function(t) pic = J.decode(t) end, function() local b = todo; todo = nil return b end, O)
@@ -65,6 +65,13 @@ H.test("the mixer: all channels, alone and next to the script of the E16", funct
       if cmd == 29 and own then
         local v = {}
         for i, p in ipairs({ page, x, h1, h2 }) do local r = p >= 0 and routes[(p & 0xFFFF) + 1]; if p >> 16 & 1 == 1 and p >= 0 then own.quiet = true end; v[i] = r and own[r[1]] or 0 end
+        return 1, v[1], v[2], v[3], v[4]
+      end
+      if cmd == 48 and heard then local r = routes[page + 1]; assert(sums(r[1]) == x, "its name goes along"); cooled = (cooled or 0) + 1; heard[r[1]] = heard[r[1]] & ~(0x3FFFFF << 40) return 1, 0, 0, 0, 0 end
+      if cmd == 47 then
+        if not heard then return end                       -- an older library: no results at all
+        local v = {}
+        for i, p in ipairs({ page, x, h1, h2 }) do local r = p >= 0 and routes[(p & 0xFFFF) + 1]; if r then assert(r[3], "only audio tracks") end v[i] = r and heard[r[1]] or 0 end
         return 1, v[1], v[2], v[3], v[4]
       end
       if cmd ~= 11 then return 0, 0, 0, 0, 0 end
@@ -215,6 +222,15 @@ H.test("the mixer: all channels, alone and next to the script of the E16", funct
       H.eq(pic.mix["in"][1] .. " " .. pic.mix["in"][2], "2 24"); H.eq(ch(0)[15], nil, "no audio track: no input")
       wrote = nil; go(8, { 26, 0, 3 }); H.eq(wrote, nil, "and none to be set")
       routes[1][3] = 0; run(400); H.eq(ch(0)[15], 0, "Input 1,2"); H.eq(ch(0)[14], 3, "the output is still there")
+      H.eq(pic.mix.iu, ("----"):rep(#pic.mix.ch), "an older library: no meters of the inputs"); H.eq(pic.mix.ic, ("0"):rep(#pic.mix.ch))
+      cooled = nil; heard = { ["Track 1"] = 1000 | 10000 << 20 | 965 << 40 | 1 << 62 }; run(80); H.eq(pic.mix.iu:sub(1, 6), "2a55--", "-40 and -20 dB"); H.eq(pic.mix.ic:sub(1, 2), "00")
+      heard["Track 1"] = 1000 | 966 << 40 | 1 << 62; run(80); H.eq(pic.mix.ic:sub(1, 2), "10", "left too loud"); H.eq(pic.mix.cl:sub(1, 1), "0", "the input only")
+      heard["Track 1"] = 1000 << 51 | 1 << 62; run(400); H.eq(pic.mix.ic:sub(1, 2), "20", "right too loud, and it stays"); H.eq(cooled, nil)
+      go(8, { 41, 0, 0 }); run(80); H.eq(cooled, 1); H.eq(pic.mix.ic:sub(1, 2), "00", "somebody has seen it")
+      heard["Track 1"] = heard["Track 1"] | 1000 << 51; run(80); H.eq(pic.mix.ic:sub(1, 1), "2", "and again")
+      routes[1][3] = 1; run(400); H.eq(cooled, 2, "another input"); H.eq(pic.mix.ic:sub(1, 1), "0"); routes[1][3] = 0; run(400)
+      heard["Track 1"] = 1 << 62; run(80); H.eq(pic.mix.ic:sub(1, 1), "0"); H.eq(pic.mix.iu:sub(1, 4), "0000", "silence is a level too")
+      heard = nil; run(200); H.eq(pic.mix.iu:sub(1, 2), "--", "gone")
       go(8, { 26, 0, 16 }); H.eq(ch(0)[15], 16, "at once"); run(400); H.eq(wrote[2], 16); H.eq(ch(0)[15], 16, "Input 1"); H.eq(ch(0)[14], 3)
       deaf = true; go(8, { 26, 0, 5 }); run(800); H.eq(ch(0)[15], 16, "not taken: the truth shows"); H.eq(pic.mix.say[2], "The MPC did not take the input of Track 1."); deaf = nil
       local was = E.tracks.IsTrackAudio; E.tracks.IsTrackAudio = function(n) return n == "Track 1" or was(n) end; run(2000)

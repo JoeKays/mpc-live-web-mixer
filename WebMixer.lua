@@ -63,7 +63,7 @@ end
 
 -- BEGIN mpc-live-library/live-library.lua (do not edit here: tools/embed-libs.py)
 S.lib = (function()
-  local M = { INTERFACE = 3, PATHS = { "/data/mpc-addins/live-library/live-library.so" } }
+  local M = { INTERFACE = 10, PATHS = { "/data/mpc-addins/live-library/live-library.so" } }
   local fn, file
   local function low(v) return v & 0xFFFFFFFF end
   local function ask(f, cmd, a, b, c, d)
@@ -188,6 +188,20 @@ S.lib = (function()
     end
     return r[1], out
   end
+  -- The same for the input of audio tracks: what comes in, before the monitor and the inserts, so with the monitor off too
+  -- -> status, { [i] = { left, right, highLeft, highRight } }; nothing for all other tracks. The levels fall by 60 dB a second, a short
+  -- peak is gone before a script looks. The high ones stay until M.resetInput (or the MPC) forgets them: 1/1000 steps, up to 2.047
+  function M.inputMeters(rows, quiet)
+    local p, out = {}, {}
+    for i = 1, 4 do p[i] = (rows[i] or -1) < 0 and -1 or rows[i] | (quiet and 1 << 16 or 0) end
+    local r = raw(47, table.unpack(p))
+    for i = 1, r[1] == 1 and 4 or 0 do
+      local v = r[i + 1]
+      if v >> 62 & 1 == 1 then out[i] = { (v & 0xFFFFF) / 1e5, (v >> 20 & 0xFFFFF) / 1e5, (v >> 40 & 0x7FF) / 1000, (v >> 51 & 0x7FF) / 1000 } end
+    end
+    return r[1], out
+  end
+  function M.resetInput(row, key) return raw(48, row, halves(key))[1] end                 -- -> status
 
   -- ---------- insert effects, slot 0 = the first
   -- -> how many slots there are (0 = not known, or another track), name ("" = no name known, nil = empty), is it on
@@ -198,6 +212,158 @@ S.lib = (function()
   end
   -- The MPC opens the window of the effect. -> status, and three numbers that say what was found
   function M.openInsert(row, slot, key) return table.unpack(raw(23, row, slot, halves(key)), 1, 4) end
+
+  -- The effect whose window the MPC opened last -> row, slot, key; nil, status (-2 = none yet, or its track is new: scan again). It stays when the window
+  -- is closed, so ask only while mpc.engineMode.CurrentPopup.value is "Insert Effect Parameter Edit"
+  function M.shownInsert()
+    local r = raw(46)
+    if r[1] ~= 1 then return nil, r[1] end
+    return r[2], r[3], r[4] .. ":" .. r[5]
+  end
+
+  -- ---------- plugins and their parameters: instruments and insert effects, those of Akai and AIR as well as VSTs
+  -- place 0 = the instrument of a plugin track, 1-4 = insert effect -> { name, count, id, ... } for the functions below; nil, status (-2 = there is none).
+  -- Parameters are numbers from 0, their values 0 to 1. Status -3 = there is another plugin now (ask M.plugin again), or no such parameter.
+  function M.plugin(row, key, place)
+    local a, b = halves(key)
+    local r = raw(33, row, place, a, b)
+    if r[1] & 0xFF ~= 1 or r[1] < 0 then return nil, r[1] end
+    local p = { row = row, key = key, place = place, name = text(r), count = r[1] >> 8 & 0xFFFF, id = r[1] >> 32, page = row | r[1] >> 32 << 32, a = a, b = b }
+    if #p.name > 28 then p.name = M.paramText(p, 0, "plugin") or p.name end
+    return p
+  end
+  function M.paramValues(p, from, to)                      -- -> { [n] = value } for n = from to `to`, or nil, status
+    local out = {}
+    for n = from, math.min(to, p.count - 1), 8 do
+      local r = raw(34, p.page, p.place | n << 8, p.a, p.b)
+      if r[1] ~= 1 then return nil, r[1] end
+      local v = { string.unpack("<ffffffff", string.pack("<i8i8i8i8", r[2], r[3], r[4], r[5])) }
+      for i = 0, math.min(7, to - n, p.count - 1 - n) do out[n + i] = v[i + 1] end
+    end
+    return out
+  end
+  local TEXT = { name = 0, value = 1, unit = 2, plugin = 3 }
+  function M.paramText(p, n, what)                         -- "name", "value" (as the MPC shows it) or "unit" -> text, or nil, status
+    local s = ""
+    for part = 0, 3 do
+      local r = raw(35, p.page, p.place | n << 8 | TEXT[what] << 20 | part << 24, p.a, p.b)
+      if r[1] ~= 1 then return nil, r[1] end
+      local piece = string.pack("<i8i8i8i8", r[2], r[3], r[4], r[5]):match("^%Z*")
+      s = s .. piece
+      if #piece < 32 then return s end
+    end
+    return (s:gsub("[\xC0-\xFF][\x80-\xBF]*$", ""))
+  end
+  -- The text the parameter would have with this value, nothing is set -> text, or nil, status (0 = this plugin cannot tell, as VSTs). With
+  -- M.paramInfo that makes the list of a menu: value = i / (steps - 1)
+  function M.paramTextAt(p, n, value)
+    local s, at = "", string.unpack("<I4", string.pack("<f", math.max(0, math.min(1, value)))) << 32
+    for part = 0, 3 do
+      local r = raw(43, p.page, p.place | n << 8 | part << 24 | at, p.a, p.b)
+      if r[1] ~= 1 then return nil, r[1] end
+      local piece = string.pack("<i8i8i8i8", r[2], r[3], r[4], r[5]):match("^%Z*")
+      s = s .. piece
+      if #piece < 32 then return s end
+    end
+    return (s:gsub("[\xC0-\xFF][\x80-\xBF]*$", ""))
+  end
+  function M.paramInfo(p, n)                               -- -> { steps, list (a switch or a list, no knob), default }, or nil, status
+    local r = raw(37, p.page, p.place | n << 8, p.a, p.b)
+    if r[1] ~= 1 then return nil, r[1] end
+    return { steps = r[2], list = r[3] == 1, default = (string.unpack("<f", string.pack("<I4", low(r[4])))) }
+  end
+  -- The MPC does it a moment later -> status. touched: M.touchParam said before that a finger is on this knob
+  function M.setParam(p, n, value, touched)
+    return raw(36, p.page, p.place | n << 8 | (touched and 1 << 20 or 0) | string.unpack("<I4", string.pack("<f", math.max(0, math.min(1, value)))) << 32, p.a, p.b)[1]
+  end
+
+  -- A finger on the knob (true) or off it again (false) -> status. The MPC writes automation, when the track is set to Write, only from knobs that
+  -- are touched: touch, M.setParam(p, n, value, true) as often as you like, let go. Never forget the end, also when a page is closed
+  function M.touchParam(p, n, on) return raw(42, p.page, p.place | n << 8 | (on and 1 << 20 or 0), p.a, p.b)[1] end
+
+  -- The presets of a plugin, as in its list on the MPC. They are numbers from 0
+  function M.presets(p)                                    -- -> how many, the one that is chosen; or nil, status
+    local r = raw(44, p.page, p.place, p.a, p.b)
+    if r[1] ~= 1 then return nil, r[1] end
+    return r[2], r[3]
+  end
+  function M.presetName(p, n)                              -- -> text, or nil, status
+    local s = ""
+    for part = 0, 3 do
+      local r = raw(44, p.page, p.place | 1 << 20 | part << 24 | n << 32, p.a, p.b)
+      if r[1] ~= 1 then return nil, r[1] end
+      local piece = string.pack("<i8i8i8i8", r[2], r[3], r[4], r[5]):match("^%Z*")
+      s = s .. piece
+      if #piece < 32 then return s end
+    end
+    return (s:gsub("[\xC0-\xFF][\x80-\xBF]*$", ""))
+  end
+  -- Loads it -> status. An instrument takes it a quarter of a second later. What was changed in the plugin is gone, there is no undo for it
+  function M.setPreset(p, n) return raw(45, p.page, p.place | n << 32, p.a, p.b)[1] end
+
+  -- What a plugin only shows: meters, gain reduction, texts, curves. Akai's and AIR's have that, VSTs do not.
+  -- -> { { name, type = "number", "text", "picture" or "curve", low, high, points }, ... } from 0; empty when there is nothing; nil, status. Takes two
+  --    to four calls for each, so ask once. The numbers go from low to high, for a level that is -100 to 0 dB
+  local SHOWN = { [0] = "number", "text", "picture", "curve" }
+  function M.displays(p)
+    local out, count = {}, 1
+    local n = 0
+    while n < count do
+      local s, r = ""
+      for part = 0, 3 do
+        r = raw(38, p.page, p.place | n << 8 | part << 24, p.a, p.b)
+        if r[1] < 1 or r[1] & 0xFF ~= 1 then return nil, r[1] end
+        local piece = string.pack("<i8i8i8i8", r[2], r[3], r[4], r[5]):match("^%Z*")
+        s = s .. piece
+        if #piece < 32 then break end
+      end
+      count = r[1] >> 8 & 0xFFFF
+      if count == 0 then return out end
+      local d = raw(40, p.page, p.place | n << 8, p.a, p.b)
+      if d[1] ~= 1 then return nil, d[1] end
+      local low, high = string.unpack("<ff", string.pack("<i8", d[2]))
+      out[n] = { name = s, type = SHOWN[r[1] >> 24 & 0xFF] or "?", low = low, high = high, points = d[3] }
+      n = n + 1
+    end
+    return out
+  end
+  function M.displayValues(p, count)                       -- the numbers of the first `count` -> { [n] = number }, or nil, status
+    local out = {}
+    for n = 0, count - 1, 8 do
+      local r = raw(39, p.page, p.place | n << 8, p.a, p.b)
+      if r[1] ~= 1 then return nil, r[1] end
+      local v = { string.unpack("<ffffffff", string.pack("<i8i8i8i8", r[2], r[3], r[4], r[5])) }
+      for i = 0, math.min(7, count - 1 - n) do out[n + i] = v[i + 1] end
+    end
+    return out
+  end
+  function M.displayText(p, n)                             -- what a display of the type "text" says now -> text, or nil, status
+    local s = ""
+    for part = 0, 3 do
+      local r = raw(38, p.page, p.place | n << 8 | 1 << 20 | part << 24, p.a, p.b)
+      if r[1] < 1 or r[1] & 0xFF ~= 1 then return nil, r[1] end
+      local piece = string.pack("<i8i8i8i8", r[2], r[3], r[4], r[5]):match("^%Z*")
+      s = s .. piece
+      if #piece < 32 then return s end
+    end
+    return (s:gsub("[\xC0-\xFF][\x80-\xBF]*$", ""))
+  end
+  function M.displayCurve(p, n, points, want)              -- -> { [1] = ... } about `want` of its points, evenly; or nil, status
+    local out, step, have, v = {}, math.max(1, (points - 1) / math.max(1, want - 1)), -1, nil
+    local at = 0.0
+    while math.floor(at + 0.5) < points do
+      local i = math.floor(at + 0.5)
+      if i >> 3 ~= have then
+        have = i >> 3
+        local r = raw(41, p.page, p.place | n << 8 | have << 35, p.a, p.b)
+        if r[1] ~= 1 then return nil, r[1] end
+        v = { string.unpack("<ffffffff", string.pack("<i8i8i8i8", r[2], r[3], r[4], r[5])) }
+      end
+      out[#out + 1] = v[(i & 7) + 1]
+      at = at + step
+    end
+    return out
+  end
 
   -- ---------- settings
   -- -> { fixed, launch, to, arm, tap, arrange, bars, metronome, quantise }, or nil, reason (1-3, see live-library.h; 0 = no library), engines found.
@@ -215,7 +381,7 @@ S.lib = (function()
 
   -- ---------- clip matrix: column = track (0 = the first), row 0 = the arrangement
   -- w columns from x and h rows from y -> clip states [column << 8 | row], row states [row], positions [column] (0-250 of the clip's
-  -- length, 255 = nothing plays); nil = not in this MPC OS. The states are the numbers of the MPC, docs/PROTOCOL.md has the list.
+  -- length, 255 = nothing plays); nil = not in this MPC OS. The states are the numbers of the MPC, docs/PROTOCOL.md of mpc-oxi-e16 has the list.
   function M.states(x, y, w, h)
     if not fn then return nil end
     local st, row, pos = {}, {}, {}
@@ -308,6 +474,7 @@ S.lib = (function()
   return M
 end)()
 -- END mpc-live-library/live-library.lua
+S.lib.INTERFACE = 3                                        -- an older library is enough, only the meters of the inputs are missing then
 -- BEGIN mpc-live-web-server/live-web-server.lua (do not edit here: tools/embed-libs.py)
 S.host = (function()
   return function(lib, id)
@@ -1602,6 +1769,13 @@ do
     local n = X.lev.nat[id]
     if n and n[1] and tick - n[4] < 100 and (X.lev.heard or I.level[id] == nil) then return n end
   end
+  X.input = {}                                             -- by channel: { left, right, the highest left, right, tick =, from = the input }
+  local HOT = 0.966                                        -- -0.3 dB: no converter goes over 0
+  function X.cool(id)                                      -- the MPC forgets the highest level
+    local c = X.ch[id]
+    local page = c and c.key and X.o.page[c.key]
+    if page and page >= 0 and S.lib.resetInput(page, c.key) == 1 and X.input[id] then X.input[id][3], X.input[id][4] = 0, 0 end
+  end
   function X.meters()
     local o, all, ids = X.o, sorted(), {}
     if not o.on then return end
@@ -1617,6 +1791,26 @@ do
     end
     X.lev.read(tick, ids, X.pop == true, function(id) return X.ch[id] and X.ch[id].key end)
     if X.lev.due then X.lev.due, o.due = nil, o.due or tick + 25 end
+    local rows, of = {}, {}                                -- and what the audio tracks get from their inputs
+    for _, id in ipairs(ids) do
+      local key = id < 128 and X.ch[id] and X.ch[id].key
+      local page = key and (o.map[key] or 0) >> 16 & 0xFF > 0 and o.page[key]
+      if page and page >= 0 then rows[#rows + 1], of[#of + 1] = page, id end
+    end
+    for i = 1, #rows, 4 do
+      local _, got = S.lib.inputMeters({ table.unpack(rows, i, i + 3) }, X.pop == true)
+      for j, v in pairs(got) do
+        local id = of[i + j - 1]
+        local was, from = X.input[id], (o.map[X.ch[id].key] or 0) >> 16 & 0xFF
+        v.tick, v.from, v.cool = tick, from, was and was.cool
+        if was and was.from ~= from then v.cool = tick + 25 end      -- another input: what the last one did does not count
+        X.input[id] = v
+        if v.cool then
+          v[3], v[4] = 0, 0
+          if tick >= v.cool and not X.pop then v.cool = nil; X.cool(id) end
+        end
+      end
+    end
   end
   function X.set(op, id, x)
     if op == 1 then
@@ -1644,6 +1838,10 @@ do
       return
     elseif op == 36 then
       if id < 128 then X.window(id, x) end
+      return
+    end
+    if op == 41 then
+      if id < 128 and not popupOpen() then X.cool(id) end
       return
     end
     if op > 27 then return K.op(op, id, x) end
@@ -1704,7 +1902,7 @@ do
     look(id, op > 11)
   end
   function X.json()                                        -- u = the meters, left and right, two hex digits each, -60..0 dBFS after the fader; nt = velocity
-    local ch, u, st, ins, nt, cl = {}, {}, {}, {}, {}, {}
+    local ch, u, st, ins, nt, cl, iu, ic = {}, {}, {}, {}, {}, {}, {}, {}
     local function hex(lv) return lv and string.format("%02x", math.max(0, math.min(127, math.floor((dbfs(lv) + 60) / 60 * 127 + 0.5)))) or "--" end
     for i, id in ipairs(sorted()) do
       local c = X.ch[id]
@@ -1718,13 +1916,17 @@ do
         l, r = l * g * (r and math.min(1, 2 - 2 * pan) or 1), r and r * g * math.min(1, 2 * pan)
       end
       cl[i] = tick - (I.clip[id] or -1e9) < 25 and "1" or "0"
+      local get = X.input[id]
+      if get and tick - get.tick >= 100 then get = nil end
+      iu[i] = hex(get and get[1]) .. hex(get and get[2])
+      ic[i] = get and (get[3] >= HOT and 1 or 0) + (get[4] >= HOT and 2 or 0) or 0
       local sw = I.stem[id]
       ch[i], u[i], st[i], ins[i] = c.json, hex(l) .. hex(r), sw and sw[2] or "-", c.ins or "0"
     end
-    return string.format(',"mix":{"pop":%s,"play":%s,"rec":%s,"dub":%s,"done":%s,"sel":%d,"ch":[%s],"u":"%s","cl":"%s","nt":"%s","st":"%s","stems":[%d,%d,%d,%d],"master":[%d,0,%d,%d],"say":[%d,%s],'
+    return string.format(',"mix":{"pop":%s,"play":%s,"rec":%s,"dub":%s,"done":%s,"sel":%d,"ch":[%s],"u":"%s","cl":"%s","nt":"%s","iu":"%s","ic":"%s","st":"%s","stems":[%d,%d,%d,%d],"master":[%d,0,%d,%d],"say":[%d,%s],'
       .. '"out":%d,"in":[%d,%d],"mono":%d,"fx":[%s],"ins":[%s]%s}',
       tostring(X.pop == true), tostring(X.play == true), tostring(X.Record == true), tostring(X.Overdub == true), tostring(X.done == true),
-      X.sel, table.concat(ch, ","), table.concat(u), table.concat(cl), table.concat(nt), table.concat(st),
+      X.sel, table.concat(ch, ","), table.concat(u), table.concat(cl), table.concat(nt), table.concat(iu), table.concat(ic), table.concat(st),
       S.stem.secs or 0, S.stem.count or 0, S.stem.err or 0, S.stem.fails or 0, S.rec.secs or 0, S.rec.err or 0, S.rec.fails or 0, X.said or 0, str(X.says or ""),
       X.o.set == 1 and 1 or 0, X.o.hw, X.o.usb, X.o.pairs, table.concat(X.fx, ","), table.concat(ins, ","), K.json())
   end
@@ -1739,7 +1941,7 @@ do
     for _, l in ipairs(host.take()) do
       if l[1] == "=" then
         local op, id, v = (l[2] .. " " .. l[3]):match("^m(%d+)[. ](%d+) (%d+)$")
-        op, id, v = number(op, 1, 40), number(id, 0, 155), number(v, 0, FULL)
+        op, id, v = number(op, 1, 41), number(id, 0, 155), number(v, 0, FULL)
         if op and id and v then X.set(op, id, v) end
       end
     end

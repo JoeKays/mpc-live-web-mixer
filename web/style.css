@@ -143,6 +143,14 @@ p{margin:4px 0}
 .meter .over{position:absolute;left:0;right:0;top:0;height:6px;background:#ff2d3f;border-radius:1px;opacity:0;z-index:1;pointer-events:none}
 .meter .over.on{opacity:1}
 .muted .meter{opacity:.3}
+/* the input of an audio track was too loud: a red end of its bar, and room around it for a finger */
+.lane.in .meter{right:17px}
+#mixer .hot{position:absolute;right:-6px;top:-8px;width:32px;height:32px;min-width:0;min-height:0;padding:0;border:0;background:none;z-index:2}
+#mixer .hot[hidden]{display:none}
+#mixer .hot i{position:absolute;right:15px;top:8px;width:5px;height:12px;border-radius:1px}
+#mixer .hot i+i{right:9px}
+#mixer .hot.one i{right:9px;width:11px}
+#mixer .hot i.on{background:#ff2d3f}
 /* levels, peaks and notes: mixer.js draws them, the bars are as wide as the two of .meter */
 .levels{position:absolute;left:18px;top:0;width:calc(100% - 21px);height:100%;pointer-events:none;will-change:transform}
 .cap{position:absolute;left:15px;right:0;height:22px;margin-bottom:-11px;pointer-events:none}

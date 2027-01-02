@@ -28,6 +28,7 @@ recorders for their state, so a recording that was started on one side shows on 
 | 27 | Send To: 0 none, else the track + 1 |
 | 35 | insert effect: value = slot (0 = first) * 2 + 1 for on, + 0 for off |
 | 36 | selects the track and opens a window on the MPC: 0 list of insert effects, 1 track settings, 2-9 the effect in slot 1-8 |
+| 41 | the input of this audio track forgets its highest level, see `ic` |
 | 22-24 | rename a track: 22 one byte of the new name (channel = its place, 0-39), then 24 the end (channel = length, value = sum), then 23 with the track and the sum of its old name |
 | 20 | Live Track Recorder on this channel, 0 or 1: the switch "Arm Track" of its Live Track Recorder insert. Not while it records |
 | 14 | transport (channel: 0 for stop and play, else the number of the button, so that no tap replaces another one): 0 stop, 1 play, 2 play start, 3 record on/off, 4 overdub on/off, 5 Live Track Recorder start/stop, 6 the same for the Live Output Recorder, 14/15 stop/start the Live Track Recorder, 16/17 the same for the Live Output Recorder (these the page uses), 7 save the selected track as template, 8-13 new track from the template: Drum, Keygroup, Plugin, MIDI, CV, Audio (`track-template.xtd`, `xty`, `xtp`, `xtm`, `xtc`, `xta` next to `WebMixer.lua`; `api/dir/templates` lists what is there). Works with a window open too |
@@ -43,6 +44,8 @@ Channels: 0-127 tracks, 128-135 submixes, 136-139 returns, 140-155 outputs. The 
 | `u` | the meters in the order of `ch`, left and right, two hex digits each, 0-127 for -60 to 0 dBFS after fader and pan. `--` = none; only the right one `--` = one bar for both |
 | `cl` | overload in the order of `ch`: `1` for half a second after a level of 0 dBFS or more, else `0` |
 | `nt` | the notes in the order of `ch`, two hex digits each: velocity 0-127, falling. `--` = not known |
+| `iu` | audio tracks: the level of their input in the order of `ch`, left and right, two hex digits each as in `u`, before monitor and inserts. `----` = no audio track, or a Live Library before 0.5.0 |
+| `ic` | the input was too loud, in the order of `ch`: 1 left, 2 right, 3 both, 0 no. The MPC keeps the highest level, this is whether it was -0.3 dBFS or more, until 41 or another input |
 | `st` | one character per channel in the order of `ch`: `1` armed for the Live Track Recorder, `0` not, `-` no insert with that switch |
 | `fx`, `ins` | insert effects. `fx`: names, `ins`: in the order of `ch` one list per channel, a number per slot: 0 empty, else the place in `fx` from 1, negative = off; 0 instead of a list = not known. An empty name: an effect of an unknown class |
 | `stems` | the Live Track Recorder: seconds, channels, last error (`S.stem.errs`), count of errors. Whether it runs says `rec` of the picture |

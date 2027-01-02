@@ -36,6 +36,9 @@ Every channel shows everything at once: mute, solo, automation, record arm, moni
 - **Meters and notes:** the bars are the meters of the MPC itself, left and right, after the fader. A red mark on top
   means overload, 0 dB or more, as the red flash on the E16. The dashed line beside them goes up with every note
   the track plays or gets, as high as its velocity. Both need the library, but no insert on the track.
+- **Input of audio tracks:** they have light grey bars there instead, left and right, or one for a single input: the level of the input chosen in `Audio in`, before monitor,
+  inserts and fader. So they also move with the monitor off. If the input was too loud (-0.3 dB or more), the bar of that side gets a red end, however short it was. It stays until you tap it
+  or choose another input, on all devices that show the mixer. What is distorted before it reaches the MPC cannot be seen here. Needs Live Library 0.5.0 or newer.
 - **Rename or delete a track, or open its settings on the MPC:** right click on its head, on a tablet press it longer. You are
   asked again before it is deleted. `Track settings` and `Insert effects` select the track and open that window on the MPC. With the
   clips on the page the same is in the tab `Track` of [the clip panel](CLIPS.md#the-clip-panel).

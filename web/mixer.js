@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const Live = window.Live, Clips = window.Clips, $ = (id) => document.getElementById(id), FULL = 16383;
-  const OP = { window: 1, volume: 2, pan: 3, send1: 4, send2: 5, send3: 6, send4: 7, mute: 8, solo: 9, arm: 10, select: 11, auto: 12, monitor: 13, go: 14, inCh: 15, outCh: 16, low: 17, mid: 18, high: 19, stem: 20, remove: 21, text: 22, rename: 23, textEnd: 24, output: 25, input: 26, sendTo: 27, insert: 35, mpc: 36 };
+  const OP = { window: 1, volume: 2, pan: 3, send1: 4, send2: 5, send3: 6, send4: 7, mute: 8, solo: 9, arm: 10, select: 11, auto: 12, monitor: 13, go: 14, inCh: 15, outCh: 16, low: 17, mid: 18, high: 19, stem: 20, remove: 21, text: 22, rename: 23, textEnd: 24, output: 25, input: 26, sendTo: 27, insert: 35, mpc: 36, cool: 41 };
   const AT = { volume: 4, pan: 5, send1: 6, send2: 7, send3: 8, send4: 9 }, SENDS = ['send1', 'send2', 'send3', 'send4'];
   const AUTO = ['Off', 'Read', 'Write'], MON = ['Off', 'In', 'Auto', 'Merge'];
   const GROUPS = [['Tracks', 0], ['Submixes', 128], ['Returns', 136], ['Outputs', 140]];
@@ -131,9 +131,12 @@
     s.cap = h('i', { className: 'cap' }); s.meter = h('div', { className: 'meter' });
     s.side = [0, 1].map(() => { s.meter.append(h('div', {})); return { u: null, level: 0, peak: 0, peakAt: 0 }; });
     s.over = { el: h('i', { className: 'over', title: 'Overload: 0 dB or more' }), at: -1e9, on: false }; s.meter.append(s.over.el);
+    s.input = [0, 1].map(() => ({ u: null, level: 0, peak: 0, peakAt: 0 }));       // audio tracks: what comes in, in the place of the notes
+    s.hot = h('button', { type: 'button', className: 'hot', title: 'The input was too loud. Tap to reset', hidden: true }, h('i', {}), h('i', {}));
+    s.hot.addEventListener('pointerdown', (ev) => ev.stopPropagation()); s.hot.addEventListener('click', () => { s.hot.hidden = true; s.until.hot = performance.now() + 900; Live.mix(OP.cool, id, 0); });
     s.notes = { v: 0, level: 0 };                              // the notes of the track: a dashed line as high as their velocity
     s.sheet = h('canvas', { className: 'levels', width: 0, height: 0 }); s.pen = s.sheet.getContext('2d', { willReadFrequently: true }); s.drawn = '';     // small and many: drawn without the graphics chip
-    s.lane = h('div', { className: 'lane' }, s.meter, s.sheet, s.cap);
+    s.lane = h('div', { className: 'lane' }, s.meter, s.sheet, s.cap, s.hot);
     s.scale = TICKS.map((db) => { const e = h('span', { className: 'tick' }, String(db)); e.style.bottom = place(db) * 100 + '%'; s.lane.prepend(e); return e; });
     const fader = h('div', { className: 'mx-fader' }, s.lane);
     s.vol = h('div', { className: 'mx-vol' });
@@ -457,6 +460,11 @@
       s.meter.classList.toggle('mono', s.side[1].u === null);
       if ((mix.cl || '')[i] === '1') s.over.at = now;
       s.notes.v = parseInt((mix.nt || '').substr(i * 2, 2), 16) / 127 || 0;
+      const hot = +(mix.ic || '')[i] || 0;
+      s.input.forEach((m, n) => { const u = (mix.iu || '').substr(i * 4 + n * 2, 2); m.u = u && u !== '--' ? parseInt(u, 16) : null; });
+      s.one = d[14] >= 16;                                     // a single input: both sides are the same
+      s.lane.classList.toggle('in', s.input[0].u !== null); s.hot.classList.toggle('one', s.one);
+      if (!(now < s.until.hot)) { s.hot.hidden = !hot; [...s.hot.children].forEach((e, n) => e.classList.toggle('on', !!(hot & n + 1))); }   // the MPC keeps it until somebody taps it
       if (!(now < s.until.fx)) { const x = mix.ins && mix.ins[i]; s.fx = x ? x.map((k) => k && [mix.fx[Math.abs(k) - 1] || '', k > 0]) : null; inserts(s); }
       const wait = Object.values(s.c).some((c) => c.ptr !== null || now < c.until) || Object.values(s.until).some((t) => now < t) || now < chosen;
       if (sig === s.sig && !s.again) return;
@@ -496,7 +504,7 @@
   // The meters of a strip are one canvas: moving elements instead made the browser paint and lay out the page again for every picture,
   // on the built-in screen of the MPC that was most of the work. Strips outside of the window rest.
   const seen = new IntersectionObserver((list) => {
-    for (const { target: { strip: s }, isIntersecting: on } of list) { if (on && !s.seen) for (const m of [...s.side, s.notes]) m.level = m.peak = 0; s.seen = on; }
+    for (const { target: { strip: s }, isIntersecting: on } of list) { if (on && !s.seen) for (const m of [...s.side, ...s.input, s.notes]) m.level = m.peak = 0; s.seen = on; }
   }, { rootMargin: '0px 60px' });
   const sized = new ResizeObserver((list) => {
     for (const { target: e, contentRect: r } of list) { const d = window.devicePixelRatio || 1; e.width = Math.round(r.width * d); e.height = Math.round(r.height * d); e.strip.drawn = ''; }
@@ -505,11 +513,12 @@
     const W = s.sheet.width, H = s.sheet.height, d = window.devicePixelRatio || 1, px = (x) => Math.round(x * d);
     if (!W || !H) return;
     const mono = s.side[1].u === null, step = px(7), notes = Math.round(s.notes.level * H);
+    const get = s.input[0].u === null ? null : (s.one ? [s.input[0]] : s.input).map((m) => [Math.round(m.level * H), m.peak > 0.03 ? Math.round(m.peak * H) : 0]);
     const bars = (mono ? [s.side[0]] : s.side).map((m) => [Math.round(m.level * H), m.peak > 0.03 ? Math.round(m.peak * H) : 0]);
-    const sig = `${bars} ${notes} ${s.hex} ${s.on.mute}`;     // nothing moved by a pixel: nothing to draw
+    const sig = `${bars} ${notes} ${get} ${s.hex} ${s.on.mute}`;     // nothing moved by a pixel: nothing to draw
     if (sig === s.drawn) return;
     s.drawn = sig;
-    const g = s.pen, all = W - px(9), one = mono ? all : Math.round((all - px(2)) / 2), dim = s.on.mute ? 0.3 : 1;     // 9: the notes, 2: the gap, as in style.css
+    const g = s.pen, all = W - px(get ? 14 : 9), one = mono ? all : Math.round((all - px(2)) / 2), dim = s.on.mute ? 0.3 : 1;     // 9: the notes, 14: the input, 2: the gap, as in style.css
     g.clearRect(0, 0, W, H);
     g.fillStyle = s.hex || '#8b9196';
     bars.forEach(([level, peak], i) => {
@@ -518,7 +527,15 @@
       if (peak) { g.globalAlpha = dim; g.fillRect(x, H - peak, one, px(2)); }
     });
     g.globalAlpha = 1;
-    for (let y = 0; y < notes; y += step) { const high = Math.min(px(4), notes - y); g.fillRect(W - px(6), H - y - high, px(6), high); }
+    if (get) {                                                // not dimmed by mute: it is still recorded
+      const wide = px(get.length > 1 ? 5 : 11);
+      get.forEach(([level, peak], i) => {
+        const x = i ? W - wide : W - px(11);
+        g.fillStyle = '#0b0c0d'; g.fillRect(x, 0, wide, H);
+        g.fillStyle = '#c9cfd4'; g.fillRect(x, H - level, wide, level);
+        if (peak) g.fillRect(x, H - peak, wide, px(2));
+      });
+    } else for (let y = 0; y < notes; y += step) { const high = Math.min(px(4), notes - y); g.fillRect(W - px(6), H - y - high, px(6), high); }
   }
   let clock = 0;
   function frame(now) {                                       // the meters: up at once, down gently, the peak stays a moment
@@ -527,7 +544,7 @@
     const live = Live.status === 'on';
     if (view !== 'clips') for (const s of strips.values()) {
       if (!s.seen) continue;
-      for (const m of s.side) {
+      for (const m of [...s.side, ...s.input]) {
         const goal = live && m.u ? place(m.u / 127 * 60 - 60) : 0;
         m.level = goal > m.level ? goal : Math.max(goal, m.level - dt * 0.9);
         if (m.level >= m.peak) { m.peak = m.level; m.peakAt = now; } else if (now - m.peakAt > 1200) m.peak = Math.max(m.level, m.peak - dt * 0.5);
