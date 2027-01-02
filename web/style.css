@@ -167,10 +167,10 @@ p{margin:4px 0}
 #mx-view{flex:none}
 #mixer #mx-jump{display:none;appearance:none;width:88px;min-height:40px;flex:none;padding:0 8px;border:1px solid #30343a;background:#1b1d20;color:#e8ebee;text-align:center;text-align-last:center}
 #mixer.v-both #mx-jump{display:block}
-#mixer :is(#cl-config,#mx-follow,#mx-exit) svg{display:none}
+#mixer :is(#mx-follow,#mx-exit) svg{display:none}
 #mixer #mx-view button{min-height:40px}
 #mixer #mx-view button.on,#mixer #mx-follow.on,#mixer #cl-met.on{background:#e8ebee;border-color:#e8ebee;color:#17191b}
-#mx-follow,#cl-config{flex:none}
+#mx-follow{flex:none}
 #cl-bar{gap:6px;flex:none}
 #mixer #cl-bpm{width:74px;min-height:40px;padding:0 6px;border:1px solid #30343a;border-radius:6px;background:#1b1d20;color:#e8ebee;text-align:center;font-variant-numeric:tabular-nums;font-size:16px;user-select:text;-webkit-user-select:text}
 #mixer #cl-quant{appearance:none;width:78px;min-height:40px;padding:0 4px;border:1px solid #30343a;border-radius:6px;background:#1b1d20;color:#e8ebee;text-align:center;text-align-last:center}
@@ -178,7 +178,7 @@ p{margin:4px 0}
 #mixer #cl-met{width:46px;padding:0;display:grid;place-items:center}
 .v-clips #mx-go,.v-both #mx-go{margin-left:auto}
 @media(max-width:1250px){#mx-groups{display:none}#mixer #mx-jump{display:block}#mixer .v-clips #mx-jump{display:none}#mx-go{margin-left:auto}
-  #mixer :is(#cl-config,#mx-follow,#mx-exit){width:46px;padding:0;display:grid;place-items:center}#mixer :is(#cl-config,#mx-follow,#mx-exit) svg{display:block}#mixer :is(#cl-config,#mx-follow,#mx-exit) span{display:none}}
+  #mixer :is(#mx-follow,#mx-exit){width:46px;padding:0;display:grid;place-items:center}#mixer :is(#mx-follow,#mx-exit) svg{display:block}#mixer :is(#mx-follow,#mx-exit) span{display:none}}
 @media(max-width:1250px){#mixer #mx-go .rec{width:76px;font-size:12px}}
 @media(max-width:1100px){#mx-go button{width:40px}}
 /* on the screen of the MPC itself: it has real buttons for these */
@@ -213,10 +213,10 @@ p{margin:4px 0}
 /* two lines only when one is too short: mixer.js measures it, bar() */
 #mx-top.two{flex-wrap:wrap}.two #mx-exit{margin-left:auto}.two #mx-go{order:3;flex:1 0 100%}#mixer .two #mx-go button{flex:1}
 @media(max-width:480px){#mx-go{gap:4px}#mixer #mx-go .rec{min-width:0;flex:1.5}}
-@media(max-width:480px){:is(.v-clips,.v-both) :is(#cl-bar,#mx-follow,#mx-add){order:1}#mixer #cl-bpm{width:66px}#mixer #cl-quant{width:70px}#mixer :is(#cl-met,#cl-info,#cl-config,#mx-follow){width:38px}}
+@media(max-width:480px){:is(.v-clips,.v-both) :is(#cl-bar,#cl-info,#mx-follow,#mx-add){order:1}#mixer #cl-bpm{width:66px}#mixer #cl-quant{width:70px}#mixer :is(#cl-met,#cl-info,#mx-follow){width:38px}}
 #cl-grid{gap:2px;width:max-content;min-width:100%;align-items:flex-start}
 /* room for the panel at the end, a real element: Firefox forgets a padding here */
-#cl-grid::after,.v-both #mx-strips::after{content:'';flex:0 0 var(--side,0px);width:var(--side,0px);order:9}
+#cl-grid::after,#mx-strips::after{content:'';flex:0 0 var(--side,0px);width:var(--side,0px);order:9}
 .v-both #cl-grid{min-height:calc(100% - var(--mxh,50%))}
 .cl-col{flex:0 0 var(--sw);width:var(--sw);min-width:0;display:flex;flex-direction:column;gap:2px;min-height:100%}
 .cl-col.first{margin-left:12px}
@@ -275,16 +275,15 @@ p{margin:4px 0}
 @container (max-height:174px){.mx-vol{display:none}}
 @container (max-height:155px){.mx-keys{display:none}}
 @container (max-height:100px){.tick{display:none}.mx-fader{padding-top:9px;padding-bottom:9px}}
-.v-both #mx-split{display:block;position:absolute;left:0;right:0;bottom:calc(var(--mxh) + var(--bar,0px) - 6px);height:18px;z-index:5;cursor:ns-resize;touch-action:none}
+.v-both #mx-split{display:block;position:absolute;left:0;right:var(--side,0px);bottom:calc(var(--mxh) + var(--bar,0px) - 6px);height:18px;z-index:5;cursor:ns-resize;touch-action:none}
 #mx-split::before{content:'';position:absolute;left:0;right:0;top:7px;height:4px;background:#30343a}
 #mx-split::after{content:'';position:absolute;left:50%;top:5px;width:56px;height:8px;margin-left:-28px;border-radius:4px;background:#a3abb2}
 #mx-split:hover::before,#mx-split:focus-visible::before{background:#a3abb2}
-#mixer.locked :is(.pn-body,#cl-bpm,#cl-quant,#cl-met,#cl-config,#mx-add){opacity:.45}
-/* the panel beside the row launch bar: over the right end of the clips, on a small screen a drawer at the bottom */
+#mixer.locked :is(.pn-body,#cl-bpm,#cl-quant,#cl-met,#mx-add){opacity:.45}
+/* the panel: a side bar over the full height, clips and strips scroll under it; on a small screen a drawer at the bottom */
 #cl-panel{display:none}
-#mixer.paneled:is(.v-clips,.v-both){--side:232px}
-#mixer.paneled:is(.v-clips,.v-both) #cl-panel{display:flex;flex-direction:column;position:absolute;right:0;top:0;bottom:var(--bar,0px);width:232px;box-sizing:border-box;z-index:4;background:#131517;border-left:1px solid #30343a}
-#mixer.paneled.v-both #cl-panel{bottom:calc(var(--mxh) + var(--bar,0px) + 2px)}
+#mixer.paneled{--side:232px}
+#mixer.paneled #cl-panel{display:flex;flex-direction:column;position:absolute;right:0;top:0;bottom:var(--bar,0px);width:232px;box-sizing:border-box;z-index:4;background:#131517;border-left:1px solid #30343a}
 .pn-tabs{display:flex;gap:4px;padding:6px 8px 2px 10px;flex:none}
 #mixer #cl-panel .pn-tabs button{flex:1;padding:0}
 #mixer #cl-panel .pn-tabs .on{background:#e8ebee;border-color:#e8ebee;color:#17191b}
@@ -316,30 +315,26 @@ p{margin:4px 0}
 .pn-own{display:flex;align-items:center;margin-bottom:14px}
 .pn-own span{flex:1}
 #mixer #cl-menu .pn-own input{width:80px;margin:0;padding:3px}
-#mixer #cl-info{width:46px;padding:0;display:grid;place-items:center}
+#mixer #cl-info{width:46px;padding:0;flex:none;display:grid;place-items:center}
 #mixer #cl-info.on{background:#e8ebee;border-color:#e8ebee;color:#17191b}
 @media(pointer:coarse){#mixer #cl-panel :is(input[type=text],select){font-size:16px}#mixer #cl-panel :is(button,input[type=text],select){min-height:40px}.pn-line{min-height:44px}}
-@media(max-width:700px){#mixer.paneled:is(.v-clips,.v-both){--side:0px}
-  #mixer.paneled:is(.v-clips,.v-both) #cl-panel{left:0;top:auto;bottom:0;width:auto;height:min(52%,430px);z-index:6;border-left:0;border-top:2px solid #6b747c}
+@media(max-width:700px){#mixer.paneled{--side:0px}
+  #mixer.paneled.v-mixer #mx-scroll{bottom:min(52%,430px)}
+  #mixer.paneled #cl-panel{left:0;top:auto;bottom:0;width:auto;height:min(52%,430px);z-index:6;border-left:0;border-top:2px solid #6b747c}
   #mixer.paneled #cl-grid{padding-bottom:min(52vh,430px)}
   #mixer #cl-panel .pn-line :is(select,.pn-color){width:190px}#mixer #cl-panel .pn-line input[type=text]{width:100px}#mixer #cl-panel .pn-step{width:44px}}
-@media(max-height:500px){#mixer.paneled.v-both #cl-panel{bottom:var(--bar,0px)}}
-/* the two windows */
-#cl-menu,#cl-set{width:340px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;margin:auto;padding:18px;border:1px solid #30343a;border-radius:10px;background:#1b1d20;color:#e8ebee}
-#cl-menu::backdrop,#cl-set::backdrop{background:rgba(0,0,0,.6)}
-#cl-menu p,#cl-set p{margin:0 0 12px;overflow-wrap:anywhere}
-#cl-menu div,#cl-set>div:last-child{display:flex;gap:10px;justify-content:flex-end}
+/* the window for names, colors and questions */
+#cl-menu{width:340px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;margin:auto;padding:18px;border:1px solid #30343a;border-radius:10px;background:#1b1d20;color:#e8ebee}
+#cl-menu::backdrop{background:rgba(0,0,0,.6)}
+#cl-menu p{margin:0 0 12px;overflow-wrap:anywhere}
+#cl-menu div{display:flex;gap:10px;justify-content:flex-end}
 #cl-menu .list{display:grid;gap:6px;margin-bottom:12px}
-#mixer #cl-menu button,#mixer #cl-set button{min-height:44px;padding:0 16px}
+#mixer #cl-menu button{min-height:44px;padding:0 16px}
 #mixer #cl-menu .list button{text-align:left}
 #mixer #cl-menu .danger{color:#ff8a80}
 #mixer #cl-menu div:not(.list) .danger{background:#c8372d;border-color:#c8372d;color:#fff}
 #mixer #cl-menu .go{background:#e8ebee;border-color:#e8ebee;color:#17191b}
 #mixer #cl-menu input{width:100%;min-height:44px;margin:0 0 14px;padding:0 10px;font-size:16px;border:1px solid #30343a;border-radius:6px;background:#111315;color:#e8ebee}
-#cl-set label,#cl-set .line{display:flex;align-items:center;gap:8px;min-height:46px;border-top:1px solid #30343a}
-#cl-set label span,#cl-set .line span{flex:1}
-#cl-set output{min-width:32px;text-align:center;font-variant-numeric:tabular-nums}
-#mixer #cl-set select{min-height:38px;max-width:170px;border:1px solid #30343a;background:#111315;color:#e8ebee;font-size:16px}
-#cl-set input{width:22px;height:22px;accent-color:#e8ebee}
-#cl-set-why{color:#f0b83a;font-size:13px}
+#cl-panel output{min-width:32px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+#cl-set-why{margin:8px 0;color:#f0b83a;font-size:12px}
 #cl-set-why:empty{display:none}

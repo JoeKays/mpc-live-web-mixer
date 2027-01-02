@@ -2,7 +2,7 @@
 // The data comes with the live picture (live.js, "mix"), docs/PROTOCOL.md describes it.
 (function () {
   'use strict';
-  const Live = window.Live, Clips = window.Clips, $ = (id) => document.getElementById(id), FULL = 16383;
+  const Live = window.Live, Clips = window.Clips, Panel = window.Panel, $ = (id) => document.getElementById(id), FULL = 16383;
   const OP = { window: 1, volume: 2, pan: 3, send1: 4, send2: 5, send3: 6, send4: 7, mute: 8, solo: 9, arm: 10, select: 11, auto: 12, monitor: 13, go: 14, inCh: 15, outCh: 16, low: 17, mid: 18, high: 19, stem: 20, remove: 21, text: 22, rename: 23, textEnd: 24, output: 25, input: 26, sendTo: 27, insert: 35, mpc: 36, cool: 41 };
   const AT = { volume: 4, pan: 5, send1: 6, send2: 7, send3: 8, send4: 9 }, SENDS = ['send1', 'send2', 'send3', 'send4'];
   const AUTO = ['Off', 'Read', 'Write'], MON = ['Off', 'In', 'Auto', 'Merge'];
@@ -113,7 +113,7 @@
     const but = (what, text, name) => { const b = h('button', { type: 'button', className: 'mx-' + what, title: name }, text); b.addEventListener('click', () => flip(s, what)); s.b[what] = b; s.b[what].label = name; return b; };
     s.no = h('small', {}); s.name = h('b', {});
     s.head = h(id < 128 ? 'button' : 'div', { className: 'mx-head' }, s.no, s.name);
-    if (id < 128) { s.head.type = 'button'; s.head.title = 'Select this track on the MPC. Right click or long press: rename, settings, delete'; hold(s); s.head.addEventListener('click', () => choose(s)); }
+    if (id < 128) { s.head.type = 'button'; s.head.title = 'Select this track on the MPC. Right click or long press: rename, settings, delete'; hold(s); s.head.addEventListener('click', () => { choose(s); Panel.track(id); }); }
     s.keys = h('div', { className: 'mx-keys' }, but('mute', 'M', 'Mute'), but('solo', 'S', 'Solo'),
       s.a = h('button', { type: 'button', className: 'mx-auto', title: 'Automation: off, read, write' }), but('arm', '\u25CF', 'Record arm'));
     s.st = h('button', { type: 'button', className: 'mx-stem', title: 'Live Track Recorder: record this channel to a file (FLAC)' }, '\u25CF Live'); s.keys.append(s.st); s.stem = '-';
@@ -569,7 +569,7 @@
     if (first < 0) first = 0;
     while (all[first + n] && all[first + n].offsetLeft < r) n++;
     if (Live.status === 'on' && !document.hidden) Live.mix(OP.window, clamp(first, 0, 155), clamp(n || 16, 1, 40));
-    if (view !== 'mixer' && Live.status === 'on' && !document.hidden) Clips.ask();
+    if (Clips.used() && Live.status === 'on' && !document.hidden) Clips.ask();
     groups();
   }
   function groups() {
@@ -599,14 +599,15 @@
   function near(id) {                                         // bring a track onto the screen, if it is not there
     const list = view === 'clips' ? Clips.list() : [...strips.values()].map((s) => s.el), e = list[[...strips.keys()].sort((a, b) => a - b).indexOf(id)], box = $('mx-scroll');
     if (!e) return;
-    const room = box.clientWidth - (view === 'mixer' ? 0 : $('cl-rows').offsetWidth + (parseFloat(getComputedStyle($('mixer')).getPropertyValue('--side')) || 0));
+    const room = box.clientWidth - $('cl-rows').offsetWidth - (parseFloat(getComputedStyle($('mixer')).getPropertyValue('--side')) || 0);
     if (e.offsetLeft < box.scrollLeft || e.offsetLeft + e.offsetWidth > box.scrollLeft + room) box.scrollLeft = Math.max(0, e.offsetLeft - room / 3);
   }
   function split(px) {                                        // height of the mixer below the clips
     const box = $('mx-scroll'), all = box.clientHeight;
+    $('mixer').style.setProperty('--bar', box.offsetHeight - all + 'px');
     if (view !== 'both' || !all) return;
     const x = Math.round(clamp(px || all * 0.5, 56, Math.max(56, all - 128)));
-    $('mixer').style.setProperty('--mxh', x + 'px'); $('mixer').style.setProperty('--bar', box.offsetHeight - all + 'px');
+    $('mixer').style.setProperty('--mxh', x + 'px');
     $('mx-split').setAttribute('aria-valuenow', Math.round(x / all * 100));
     return x;
   }
@@ -629,6 +630,7 @@
     view = v; since = performance.now(); selected = null; Clips.reset();
     for (const x of Object.keys(VIEWS)) $('mixer').classList.toggle('v-' + x, x === v);
     for (const b of $('mx-view').children) { b.classList.toggle('on', b.dataset.view === v); b.setAttribute('aria-pressed', String(b.dataset.view === v)); }
+    Panel.view(v);
     title();
     bar();
     split(high);
@@ -641,7 +643,7 @@
     if (x === locked) return;
     locked = x;
     if (x) for (const d of document.querySelectorAll('#mixer dialog')) if (d.open) d.close();
-    for (const e of [$('cl-grid'), $('mx-strips'), document.querySelector('#cl-panel .pn-body'), $('cl-bpm'), $('cl-quant'), $('cl-met'), $('cl-config'), $('mx-add')]) if (e) e.inert = x;
+    for (const e of [$('cl-grid'), $('mx-strips'), document.querySelector('#cl-panel .pn-body'), $('cl-bpm'), $('cl-quant'), $('cl-met'), $('mx-add')]) if (e) e.inert = x;
     $('mixer').classList.toggle('locked', x);
   }
   function note() {
@@ -666,10 +668,10 @@
   }
   function start(v) {
     if (!$('mx-groups').children.length) {
-      Clips.start({ h, hold, choose, edit, drop, show: (s, x) => Live.mix(OP.mpc, s.id, x), bright, number, sum, bytes, clean, NAME_MAX, view: () => view });
+      Clips.start({ h, hold, choose, edit, drop, show: (s, x) => Live.mix(OP.mpc, s.id, x), bright, number, sum, bytes, clean, NAME_MAX, near, view: () => view });
       $('mx-view').append(...[['clips', 'Clips'], ['both', 'Both'], ['mixer', 'Mixer']].map(([x, t]) => { const b = h('button', { type: 'button', title: VIEWS[x] }, t); b.dataset.view = x; b.addEventListener('click', () => { location.hash = x; }); return b; }));
       const f = $('mx-follow'), mark = () => { f.classList.toggle('on', follow); f.setAttribute('aria-pressed', String(follow)); };
-      f.addEventListener('click', () => { follow = !follow; save('webmixer-follow', follow ? '1' : '0'); mark(); if (follow) { if (view !== 'mixer') Clips.follow(true); if (Live.data && Live.data.mix) near(Live.data.mix.sel); } });
+      f.addEventListener('click', () => { follow = !follow; save('webmixer-follow', follow ? '1' : '0'); mark(); if (follow) { Clips.follow(true); if (Live.data && Live.data.mix) near(Live.data.mix.sel); } });
       mark(); divider();
       $('mx-groups').append(...GROUPS.map(([t, g]) => { const b = h('button', { type: 'button' }, t); b.addEventListener('click', () => jump(g)); return b; }));
       $('mx-jump').append(...GROUPS.map(([t], i) => h('option', { value: String(i) }, t)));

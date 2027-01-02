@@ -12,6 +12,7 @@
   let chosen = null, first = true, focused = -1e9, M = null, clip = null, strips = null, playing = false, rows = 0, lines = [], copied = null, copiedRow = null, picked = '', pickedAt = 0;
 
   const h = (...a) => M.h(...a);
+  const alone = () => M.view() === 'mixer', used = () => !alone() || Panel.isOpen();      // alone: the mixer without the matrix, only the panel needs the clips then
   const pitch = () => (lines[0] ? lines[0].offsetHeight + 2 : 44);
   const send = (what, col, row) => Live.mix(OP.clip, col, CLIP[what] << 8 | row);
   const line = (what, row, more) => Live.mix(OP.row, row, ROW[what] | (more || 0) << 4);
@@ -78,7 +79,7 @@
   }
   function take(mix, all) {
     strips = all;
-    if (M.view() === 'mixer') return;
+    if (!used()) return;
     const ids = [...strips.keys()].filter((i) => i < 128 || M.view() === 'both').sort((a, b) => a - b), keep = new Set(ids);
     const side = $('cl-rows'), place = (e) => { if (last ? last.nextSibling !== e : $('cl-grid').firstChild !== e) { if (last) last.after(e); else $('cl-grid').prepend(e); } last = e; };
     let grown = false, last = null, bus = null;
@@ -117,6 +118,7 @@
     bar();
   }
   function ask() {                                            // "these rows are on the screen"
+    if (alone()) { Live.mix(OP.window, Math.max(0, Math.min(127, Panel.row() - 4)), 9); Panel.look(); return; }
     const box = $('mx-scroll'), p = pitch(), first = Math.max(0, Math.floor(box.scrollTop / p)), n = Math.ceil(room() / p) + 1;
     Live.mix(OP.window, Math.min(first, 127), Math.max(1, Math.min(48, n)));
     Panel.look();
@@ -222,26 +224,21 @@
     if (f.list) { if (document.activeElement !== f.e) f.e.value = String(f.x); } else if (f.from) f.e.textContent = f.x == null ? '\u2013' : String(f.x); else f.e.checked = !!f.x;
     for (const e of f.all) e.disabled = f.x == null;
   }
-  function settings() {
-    const d = $('cl-set');
-    if (!d.children.length) {
-      const list = FIELDS.map((f) => {
-        if (f.list) { f.e = h('select', {}, ...f.list.map((t, i) => h('option', { value: String(i) }, t))); f.e.addEventListener('change', () => { const x = +f.e.value; f.e.blur(); put(f, x); }); f.all = [f.e]; return h('label', {}, h('span', {}, f.text), f.e); }
-        if (f.from) {
-          const b = [-1, 1].map((n) => { const e = h('button', { type: 'button', ariaLabel: n < 0 ? 'Shorter' : 'Longer' }, n < 0 ? '\u2212' : '+'); e.addEventListener('click', () => put(f, Math.max(f.from, Math.min(f.to, f.x + n)))); return e; });
-          f.e = h('output', {}); f.all = b;
-          return h('div', { className: 'line' }, h('span', {}, f.text), b[0], f.e, b[1]);
-        }
-        f.e = h('input', { type: 'checkbox' }); f.e.addEventListener('change', () => put(f, f.e.checked ? 1 : 0)); f.all = [f.e];
-        return h('label', {}, h('span', {}, f.text), f.e);
-      });
-      const x = h('button', { type: 'button' }, 'Close'), log = h('button', { type: 'button', title: 'Versions and messages of the mixer on the MPC' }, 'Log');
-      x.addEventListener('click', () => d.close()); log.addEventListener('click', () => window.open('log.html', 'webmixer-log'));
-      d.append(h('p', { id: 'cl-set-text' }, h('b', {}, 'Launch and record settings')), ...list, h('p', { id: 'cl-set-why' }), h('div', {}, log, x));
-      d.addEventListener('click', (ev) => { if (ev.target === d) d.close(); });
-    }
-    bar();
-    d.showModal();
+  function settings() {                                       // the fourth tab of the panel
+    const list = FIELDS.map((f) => {
+      if (f.list) { f.e = h('select', {}, ...f.list.map((t, i) => h('option', { value: String(i) }, t))); f.e.addEventListener('change', () => { const x = +f.e.value; f.e.blur(); put(f, x); }); f.all = [f.e]; return h('label', { className: 'pn-line' }, h('span', {}, f.text), f.e); }
+      if (f.from) {
+        const b = [-1, 1].map((n) => { const e = h('button', { type: 'button', className: 'pn-step', ariaLabel: n < 0 ? 'Shorter' : 'Longer' }, n < 0 ? '\u2212' : '+'); e.addEventListener('click', () => put(f, Math.max(f.from, Math.min(f.to, f.x + n)))); return e; });
+        f.e = h('output', {}); f.all = b;
+        return h('div', { className: 'pn-line' }, h('span', {}, f.text), b[0], f.e, b[1]);
+      }
+      f.e = h('input', { type: 'checkbox' }); f.e.addEventListener('change', () => put(f, f.e.checked ? 1 : 0)); f.all = [f.e];
+      return h('label', { className: 'pn-line' }, h('span', {}, f.text), f.e);
+    });
+    const log = h('button', { type: 'button', title: 'Versions and messages of the mixer on the MPC' }, 'Log');
+    log.addEventListener('click', () => window.open('log.html', 'webmixer-log'));
+    for (const f of FIELDS) { f.x = null; show(f); }
+    return h('section', {}, ...list, h('p', { id: 'cl-set-why' }), h('div', { className: 'pn-keys' }, log));
   }
   function bar() {
     if (!clip) return;
@@ -252,7 +249,6 @@
     const q = $('cl-quant'), has = clip.q == null ? '' : String(clip.q);
     if (q.disabled !== !has) { q.disabled = !has; q.title = has ? 'Launch quantization' : 'Launch quantization: needs the library (Live Library) in the version of this page'; }
     if (document.activeElement !== q && !(now < until[9]) && q.value !== has) q.value = has;
-    if (!$('cl-set').children.length) return;
     for (const f of FIELDS) if (!(now < until[f.key])) { const x = f.key === 7 ? +!!clip.met : f.key === 8 ? +!!clip.cnt : clip.set ? clip.set[f.key] : null; if (x !== f.x) { f.x = x; show(f); } }
     const why = clip.set ? '' : clip.no === 3 ? 'Still looking for the settings of the MPC...' : clip.no === 2 ? 'The greyed out ones cannot be read: the library (Live Library) does not know this version of the MPC software. More in the log.'
       : 'The greyed out ones need the library (Live Library) on the MPC, in the version of this page: run OXI E16 Setup again. More in the log.', e = $('cl-set-why');
@@ -270,7 +266,6 @@
     $('cl-grid').append(side);
     $('cl-stop').addEventListener('click', () => line('stopAll', 0));
     $('cl-more').addEventListener('click', () => { if (clip) line('insert', clip.rows, 1); });
-    $('cl-config').addEventListener('click', settings);
     $('cl-met').addEventListener('click', () => { const on = !$('cl-met').classList.contains('on'); $('cl-met').classList.toggle('on', on); until[7] = performance.now() + 1200; Live.mix(OP.set, 7, on ? 1 : 0); });
     const q = $('cl-quant');
     q.append(...QUANT.map(([x, t]) => h('option', { value: String(x) }, 'Q: ' + t))); q.value = '';
@@ -280,11 +275,11 @@
     t.addEventListener('change', () => tempo(parseFloat(t.value.replace(',', '.'))));
     t.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') t.blur(); if (ev.key === 'Escape') { bar(); t.blur(); } if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); tempo((clip ? clip.bpm : 120) + (ev.key === 'ArrowUp' ? 1 : -1)); } });
     hands();
-    Panel.start({ h, slot, reveal, here: mark, beside, act, moved: () => window.dispatchEvent(new Event('resize')),
+    Panel.start({ h, settings: settings(), slot, reveal, here: mark, beside, act, moved: () => window.dispatchEvent(new Event('resize')),
       sure: (text, more, name, f) => { const d = $('cl-menu'); if (!d.open) { ask2(d, text, more, name, f); d.showModal(); } } });
   }
   function beside(id, by) {                                   // the track left or right of it, null = none
-    const l = [...cols.values()].filter((c) => c.id < 128).sort((a, b) => a.el.offsetLeft - b.el.offsetLeft).map((c) => c.id), i = l.indexOf(id) + by;
+    const l = [...cols.keys()].filter((x) => x < 128).sort((a, b) => a - b), i = l.indexOf(id) + by;
     return i >= 0 && i < l.length ? l[i] : null;
   }
   function slot(id, r) {                                      // for the panel
@@ -293,18 +288,19 @@
   }
   let here = null;
   function mark(id, r, tab) {                                      // the slot the panel shows
-    const e = id === null ? lines[r] : tab === 'track' && cols.get(id) ? cols.get(id).head : cols.get(id) && cols.get(id).cells[r] ? cols.get(id).cells[r].el : null;
+    const e = alone() ? (strips && strips.get(id) ? strips.get(id).head : null) : id === null ? lines[r] : tab === 'track' && cols.get(id) ? cols.get(id).head : cols.get(id) && cols.get(id).cells[r] ? cols.get(id).cells[r].el : null;
     if (e === here) return;
     if (here) here.removeAttribute('data-here');
     if (e) e.setAttribute('data-here', '');
     here = e;
   }
   function reveal(id, r, side) {
+    if (alone()) { if (side) M.near(id); return; }
     if (side) { const c = cols.get(id), b = $('mx-scroll'); if (c) { const x = c.el.offsetLeft, w = $('cl-rows').getBoundingClientRect().left - b.getBoundingClientRect().left - c.el.offsetWidth; if (x < b.scrollLeft) b.scrollLeft = x; else if (x > b.scrollLeft + w) b.scrollLeft = x - w; } return; }
     const e = id === null ? lines[r] : cols.get(id) && cols.get(id).cells[r] && cols.get(id).cells[r].el, box = $('mx-scroll'); if (!e) return; const y = r * pitch(), high = room() - pitch(); if (y < box.scrollTop) box.scrollTop = y; else if (y > box.scrollTop + high) box.scrollTop = y - high; }
   let org = '';
   function follow(always) {                                   // go where the MPC looks, when it moves
-    if (!clip) return;
+    if (!clip || alone()) return;
     const sig = clip.org.join();
     if (sig === org && !always) return;
     org = sig;
@@ -312,7 +308,7 @@
     $('mx-scroll').scrollTo({ left: c ? c.el.offsetLeft : 0, top: clip.org[1] * pitch() });
   }
   function reset() { clip = null; chosen = null; }                           // the page was closed or changed: no old picture
-  function stop() { for (const id of ['cl-menu', 'cl-set']) $(id).close(); reset(); }
+  function stop() { $('cl-menu').close(); reset(); }
 
-  window.Clips = { start, stop, take, ask, follow, reset, list: () => [...cols.values()].map((c) => c.el), there: () => !!clip };
+  window.Clips = { start, stop, take, ask, used, follow, reset, list: () => [...cols.values()].map((c) => c.el), there: () => !!clip };
 })();

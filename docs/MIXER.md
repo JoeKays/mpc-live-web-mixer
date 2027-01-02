@@ -40,8 +40,8 @@ Every channel shows everything at once: mute, solo, automation, record arm, moni
   inserts and fader. So they also move with the monitor off. If the input was too loud (-0.3 dB or more), the bar of that side gets a red end, however short it was. It stays until you tap it
   or choose another input, on all devices that show the mixer. What is distorted before it reaches the MPC cannot be seen here. Needs Live Library 0.5.0 or newer.
 - **Rename or delete a track, or open its settings on the MPC:** right click on its head, on a tablet press it longer. You are
-  asked again before it is deleted. `Track settings` and `Insert effects` select the track and open that window on the MPC. With the
-  clips on the page the same is in the tab `Track` of [the clip panel](CLIPS.md#the-clip-panel).
+  asked again before it is deleted. `Track settings` and `Insert effects` select the track and open that window on the MPC. The
+  same is in the tab `Track` of [the clip panel](CLIPS.md#the-clip-panel), the button with the split window on top opens it here too.
 - **More channels:** swipe sideways, or use the buttons on top. The heads of the chosen group light up for a moment.
 - **Tap the head of a track** to make it the active track on the MPC.
 - **Follow:** the page scrolls to the track that is selected on the MPC.
@@ -77,5 +77,5 @@ See [Install](../README.md#install). The templates of `+ Track` are in `MPC Docu
 - Messages show at the top, over the page, so nothing on it moves.
 - Insert effects can be switched on and off here, not loaded or removed. The outputs show none.
 - Changes of audio inputs, outputs, audio monitors and Send To cannot be taken back with Undo on the MPC.
-- Something does not work? `Log` in the `Settings` of the clips, or `http://<address of the MPC>:8616/webmixer/log.html`, shows the versions and messages.
+- Something does not work? `Log` in the tab `Settings` of [the clip panel](CLIPS.md#the-clip-panel), or `http://<address of the MPC>:8616/webmixer/log.html`, shows the versions and messages.
 - There is no password. Everybody in the same network can move the faders and delete tracks. [How to lock it](https://github.com/JoeKays/mpc-live-web-server#who-can-open-the-pages).

@@ -1,4 +1,4 @@
-// panel.js -- the small area beside the row launch bar: what one clip, its row or the arrangement, and its track can be told.
+// panel.js -- the side bar at the right: what one clip, its row or the arrangement, and its track can be told, and the settings (clips.js makes them).
 // clips.js says which slot (Panel.show); the values come as "one" in the clip part of the live picture (docs/PROTOCOL.md).
 // All positions are pulses, shown as bars.beats.ticks.
 (function () {
@@ -10,7 +10,7 @@
   const ACTS = [[0, 'None'], [5, 'To next'], [6, 'To next or first'], [3, 'To previous'], [4, 'To previous or last'], [7, 'To previously playing'], [8, 'To random (include this)'], [9, 'To random (exclude this)'], [2, 'Back to arrange'], [1, 'Stop']];
   const GOTO = 10;                                            // + the row
   const COLORS = ['ff3b30', 'ff7a00', 'ffb300', 'ffe600', 'a8e000', '40c040', '00b894', '00c8c8', '00a0ff', '2f6bff', '6a4dff', 'a040ff', 'd43cff', 'ff40b0', 'ff7a9c', 'c08a5a', 'ffffff', 'a8b0b8', '6b747c', '3a4046'];
-  let C = null, h = null, at = { c: 0, r: 1 }, tab = 'clip', one = null, open = false, asked = 0, told = '', beats = [4, 960];
+  let C = null, h = null, at = { c: 0, r: 1 }, tab = 'clip', one = null, open = false, where = '', asked = 0, told = '', beats = [4, 960];
   const until = {}, parts = {}, all = [];                     // all = the controls: { key, box, get, put }
 
   // ---------------------------------------------------------------- to the MPC
@@ -83,9 +83,9 @@
     parts.title = h('b', {}); parts.sub = h('small', {}); parts.why = h('p', { className: 'pn-why' });
     const up = but('\u25b2', () => step(-1), 'pn-step', 'The slot above'), down = but('\u25bc', () => step(1), 'pn-step', 'The slot below'), x = but('\u00d7', () => toggle(false), 'pn-step', 'Close');
     [up, down, x].forEach((b) => b.setAttribute('aria-label', b.title));
-    parts.up = up; parts.down = down;
+    parts.up = up; parts.down = down; parts.set = C.settings;
     parts.tabs = {};
-    const tabs = h('div', { className: 'pn-tabs', role: 'group', ariaLabel: 'What the panel shows' }, ...[['clip', 'Clip'], ['row', 'Row'], ['track', 'Track']].map(([k, t]) => { const b = but(t, () => { tab = k; draw(); }); b.dataset.tab = k; parts.tabs[k] = b; return b; }));
+    const tabs = h('div', { className: 'pn-tabs', role: 'group', ariaLabel: 'What the panel shows' }, ...[['clip', 'Clip'], ['row', 'Row'], ['track', 'Track'], ['set', 'Settings']].map(([k, t]) => { const b = but(t, () => { tab = k; draw(); }); b.dataset.tab = k; parts.tabs[k] = b; return b; }));
     const act = pick('Follow action', F.act, ACTS, row(1)); parts.act = act.e;
     const bpm = h('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: 'Global', ariaLabel: 'Tempo of the row, empty = global' });
     let was = null;
@@ -119,27 +119,27 @@
       check('Punch', F.punch, () => { const x = arr(3)(); return x < 0 ? null : x; }), place('Punch in', F.pIn, () => (arr(3)() < 0 ? null : arr(4)())), place('Punch out', F.pOut, () => (arr(3)() < 0 ? null : arr(5)())),
       h('h3', {}, 'Edit'), h('div', { className: 'pn-keys' }, but('Copy', menu('copyRow')), but('Clear', menu('clearRow'), 'danger')));
     for (const [k, bit] of [[F.mode, 0], [F.q, 1], [F.color, 2], [F.legato, 3], [F.loop, 4]]) all.find((c) => c.key === k).can = can(bit);
-    p.append(h('div', { className: 'pn-head' }, h('div', {}, parts.title, parts.sub), up, down, x), tabs, parts.why, h('div', { className: 'pn-body' }, parts.clip, parts.empty, parts.row, parts.arr, parts.track));
+    p.append(h('div', { className: 'pn-head' }, h('div', {}, parts.title, parts.sub), up, down, x), tabs, parts.why, h('div', { className: 'pn-body' }, parts.clip, parts.empty, parts.row, parts.arr, parts.track, parts.set));
   }
 
   // ---------------------------------------------------------------- what the MPC says
   const write = (e, t) => { if (e.textContent !== t) e.textContent = t; }, hide = (e, x) => { if (e.hidden !== x) e.hidden = x; };
-  const now3 = () => (at.c === null || (!at.r && tab === 'clip') ? 'row' : tab);      // the tab that can be shown for this slot
+  const now3 = () => (tab !== 'set' && (at.c === null || (!at.r && tab === 'clip')) ? 'row' : tab);      // the tab that can be shown for this slot
   function draw() {
     if (!open || !C) return;
     const s = C.slot(at.c, at.r), now = performance.now(), n = one && (one.clip ? one.clip.slice(10, 12) : one.arr && one.arr.slice(6, 8));
     if (n) beats = n; else if (one && one.row) beats = [4, 960];
-    const k = now3(), side = k === 'track';
-    write(parts.title, side ? s.track : k === 'clip' ? s.name || (s.there ? 'Clip' : 'Empty slot') : at.r ? 'Row ' + at.r : 'Arrangement');
-    write(parts.sub, side ? 'Track ' + s.number : k === 'clip' ? `${s.track}, row ${at.r}` : at.r && one && one.row ? one.row[5] : '');
-    hide(parts.clip, k !== 'clip' || !s.there); hide(parts.empty, k !== 'clip' || s.there); hide(parts.row, k !== 'row' || !at.r); hide(parts.arr, k !== 'row' || !!at.r); hide(parts.track, !side);
+    const k = now3(), side = k === 'track', set = k === 'set';
+    write(parts.title, set ? 'Settings' : side ? s.track : k === 'clip' ? s.name || (s.there ? 'Clip' : 'Empty slot') : at.r ? 'Row ' + at.r : 'Arrangement');
+    write(parts.sub, set ? 'Launch and record' : side ? 'Track ' + s.number : k === 'clip' ? `${s.track}, row ${at.r}` : at.r && one && one.row ? one.row[5] : '');
+    hide(parts.clip, k !== 'clip' || !s.there); hide(parts.empty, k !== 'clip' || s.there); hide(parts.row, k !== 'row' || !at.r); hide(parts.arr, k !== 'row' || !!at.r); hide(parts.track, !side); hide(parts.set, !set); hide(parts.up, set); hide(parts.down, set);
     for (const [n, b] of Object.entries(parts.tabs)) {
       const on = String(n === k), off = n === 'clip' ? at.c === null || !at.r : n === 'track' && at.c === null;
       if (b.getAttribute('aria-pressed') !== on) { b.setAttribute('aria-pressed', on); b.classList.toggle('on', n === k); }
       if (b.disabled !== off) b.disabled = off;
     }
     write(parts.tabs.row, at.r ? 'Row' : 'Arrange');
-    C.here(at.c, at.r, k);
+    if (set) C.here(-1, 0); else C.here(at.c, at.r, k);
     hide(parts.flat, !(one && one.clip && one.clip[12]));
     if (parts.paste.disabled !== !s.copied) parts.paste.disabled = !s.copied;
     if (parts.paste.title !== s.copied) parts.paste.title = s.copied;
@@ -166,7 +166,7 @@
     }
     const some = one && (one.clip || one.row || one.arr);
     if (some) asked = now;
-    write(parts.why, some || side || now - asked < 3000 ? '' : 'These values need the library (Live Library) on the MPC, in the version of this page: run OXI E16 Setup again. More in the log.');
+    write(parts.why, some || side || set || now - asked < 3000 ? '' : 'These values need the library (Live Library) on the MPC, in the version of this page: run OXI E16 Setup again. More in the log.');
   }
   function take(mix) {
     const o = mix && mix.one;
@@ -186,17 +186,23 @@
     if (now3() === 'track') { const c = C.beside(at.c, d); if (c !== null) { show(c, at.r); C.reveal(c, at.r, true); } return; }
     const r = at.r + d; if (r >= 0 && r < C.slot(at.c, at.r).rows) { show(at.c, r); C.reveal(at.c, r); }
   }
+  // in the mixer alone it has a switch of its own, and is closed at first
+  const kept = () => 'webmixer-panel' + (where === 'mixer' ? '-mixer' : '');
+  function view(v) {
+    where = v;
+    let s = null; try { s = localStorage.getItem(kept()); } catch (e) { /* private mode */ }
+    open = s === null ? v !== 'mixer' && window.innerWidth >= 1000 : s === '1'; asked = performance.now();
+    mark(); look(); draw(); if (!open) C.here(-1, 0);
+  }
   function toggle(x) {
     open = x === undefined ? !open : x; asked = performance.now();
-    try { localStorage.setItem('webmixer-panel', open ? '1' : '0'); } catch (e) { /* private mode */ }
+    try { localStorage.setItem(kept(), open ? '1' : '0'); } catch (e) { /* private mode */ }
     mark(); look(); draw(); C.moved(); if (!open) C.here(-1, 0);
   }
   function mark() { $('mixer').classList.toggle('paneled', open); $('cl-info').classList.toggle('on', open); $('cl-info').setAttribute('aria-pressed', String(open)); }
   function start(clips) {
     C = clips; h = clips.h;
-    let s = null; try { s = localStorage.getItem('webmixer-panel'); } catch (e) { /* private mode */ }
-    open = s === null ? window.innerWidth >= 1000 : s === '1';
-    build(); mark(); $('cl-info').addEventListener('click', () => toggle());
+    build(); $('cl-info').addEventListener('click', () => toggle());
   }
-  window.Panel = { start, show, track: (c) => show(c, at.r, 'track'), take, look, isOpen: () => open };
+  window.Panel = { start, show, track: (c) => show(c, at.r, 'track'), take, look, view, row: () => at.r, isOpen: () => open };
 })();

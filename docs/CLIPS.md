@@ -38,11 +38,12 @@ Every column is a track, every line a row, `Arrange` first. The colors and words
 
 ## The clip panel
 
-The button with the split window on top opens it, right of the row buttons; on a phone held upright it is at the bottom. It shows the slot
+The button with the split window on top opens it, at the right over the full height: clips and mixer scroll under it. On a phone held upright it is at the bottom. It works in all three views; for the mixer alone
+the browser remembers on its own whether it is open. It shows the slot
 you tapped last, or the one selected on the MPC, marked with a dashed frame in the matrix. A tap launches as always; the arrows at the
 top, a right click or a long press show a slot without launching it.
 
-It has three tabs: `Clip`, `Row` (`Arrange` for the arrangement on top) and `Track`. A slot opens the first, a row button the second, the head of
+It has four tabs: `Clip`, `Row` (`Arrange` for the arrangement on top), `Track` and [`Settings`](#settings). A slot opens the first, a row button the second, the head of
 a track the third. The arrows go to the slot above and below, in `Track` to the track before and after. You are asked again before
 something is deleted or cleared.
 
@@ -87,7 +88,7 @@ What you change here can be undone on the MPC wherever the MPC itself has an und
 
 ## Settings
 
-`Settings` has what the MPC keeps in two windows, Launch Config and Record Config: fixed length recording, length of new clips
+The tab `Settings` of the clip panel has what the MPC keeps in two windows, Launch Config and Record Config: fixed length recording, length of new clips
 (it is the same value as `Fixed Length (Bars)`), record launch, clip record to, record arm, tapping a clip selects it, show
 arrangement in clip matrix, metronome and count-in. The page always shows what the MPC really uses, also when it is changed there.
 
@@ -103,6 +104,6 @@ launch, record arm or the metronome would jump back. So the library tells the MP
 - Submixes, returns and outputs have no clips here.
 - Not on this page: the time signature of a clip, the name of a row, and the settings of Copy Clip To Arrangement. The panel opens the windows
   of the MPC for the clip.
-- Something does not work? `Log` in `Settings` (or `http://<address of the MPC>:8616/webmixer/log.html`) shows the versions, whether all files are
+- Something does not work? `Log` in the tab `Settings` (or `http://<address of the MPC>:8616/webmixer/log.html`) shows the versions, whether all files are
   from the same package, and the messages. `Copy all` takes it along for a report.
 - There is no password. Everybody in the same network can launch and delete clips. [How to lock it](https://github.com/JoeKays/mpc-live-web-server#who-can-open-the-pages).
