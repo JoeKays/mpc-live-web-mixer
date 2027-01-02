@@ -165,6 +165,13 @@ H.test("the mixer: all channels, alone and next to the script of the E16", funct
         E.engineMode.CurrentPopup.value = nil; run(80)
         H.eq(m.tracks[20].Name.value, own or "Plugin 021"); H.eq(pic.mix.say[2], "New track 21: " .. (own or "Plugin 021"))
       end
+      asks = false                                         -- a window that was open before does not stop it, the one of the MPC does
+      for _, ask in ipairs({ false, true }) do
+        cur.value = 2; m.tracks[20].Name.value = ""; run(200); m.tracks[20] = nil; asks = ask
+        E.engineMode.CurrentPopup.value = "Track Settings"; run(8, { 14, 0, 10 }); run(300)
+        H.eq(w.S.mix.new.made ~= nil, ask, "over Track Settings"); H.eq(m.tracks[20].Name.value, ask and "track-template" or "Plugin 021")
+        E.engineMode.CurrentPopup.value = nil; run(80); H.eq(m.tracks[20].Name.value, "Plugin 021"); H.eq(pic.mix.say[2], "New track 21: Plugin 021")
+      end
       -- samples are missing: the MPC asks from inside of LoadTrack, and the timer goes on until somebody answers
       local load = E.project.LoadTrack
       cur.value = 2; m.tracks[20].Name.value = ""; run(200); m.tracks[20] = nil; asks = false
@@ -212,7 +219,7 @@ H.test("the mixer: all channels, alone and next to the script of the E16", funct
       own = { ["Track 1"] = 100000 | 10000 << 20 | 102 << 40 | 3 << 48, ["Track 2"] = 64 << 40 | 2 << 48 }
       run(80); H.eq(select(2, ch(0)), "7f55", "0 dB and -20 dB, whatever the fader says"); H.eq(nt(0), "66", "velocity 102")
       H.eq(select(2, ch(1)), "----", "notes only"); H.eq(nt(1), "40"); H.eq(own.quiet, nil)
-      E.engineMode.CurrentPopup.value = "Something"; run(40); H.eq(own.quiet, true, "a window is open: only read"); E.engineMode.CurrentPopup.value = nil; run(40)
+      E.engineMode.CurrentPopup.value = "Progress"; run(40); H.eq(own.quiet, true, "no project: only read"); E.engineMode.CurrentPopup.value = nil; run(40)
       H.eq(pic.mix.cl:sub(1, 3), "100", "0 dB is an overload"); own["Track 1"] = 90000 | 90000 << 20 | 3 << 48; run(80); H.eq(pic.mix.cl:sub(1, 3), "000", "not for long")
       own = nil; run(200); H.eq(nt(0), "--", "gone"); H.eq(select(2, ch(0)), "----")
       local n = scans
@@ -264,7 +271,7 @@ H.test("the mixer: all channels, alone and next to the script of the E16", funct
       go(20, { 36, 1, 4 }); H.eq(#opened + #win, 3); H.eq(pic.mix.say[2], "There is no effect in insert 3.")
       noWin = true; go(20, { 36, 1, 2 }); H.eq(win[3], "1FX.", "a firmware without it: the list"); noWin = nil; win[3] = nil
       go(20, { 36, 130, 0 }, { 36, 0, 10 }); H.eq(#win + #opened, 3, "tracks only")
-      E.engineMode.CurrentPopup.value = "Rename"; go(20, { 36, 1, 0 }); H.eq(#win, 2, "not over another window"); H.eq(pic.mix.say[2], "Close the window on the MPC first."); E.engineMode.CurrentPopup.value = nil
+      E.engineMode.CurrentPopup.value = "New Project"; go(20, { 36, 1, 0 }); H.eq(#win, 2, "not without a project"); H.eq(pic.mix.say[2], "There is no project on the MPC yet."); E.engineMode.CurrentPopup.value = nil
       local select = E.tracks.SetCurrentTrack; E.tracks.SetCurrentTrack = function() end; go(40, { 36, 0, 0 }); go(30); H.eq(#win, 2, "never for another track"); H.eq(pic.mix.say[2], "The MPC did not select the track."); E.tracks.SetCurrentTrack = select
       E.engineMode.RequestModeChange, fxs, cur.value = mode, nil, 2; run(400); H.eq(ins(0), 0)
       wrote = nil
@@ -331,8 +338,12 @@ H.test("the mixer: all channels, alone and next to the script of the E16", funct
     m.tracks[17].Volume.value = 0.25; go(110); H.eq(ch(17)[5], 4096, "elsewhere: a bit later")
     m.tracks[20] = MM.track("New", 0.5, 1); m.tracks[1].Name.value = "Renamed \"x\""; go(140); H.eq(ch(20)[2], "New", "a new track"); H.eq(ch(1)[2], "Renamed \"x\"", "a new name")
     m.tracks[20].Name.value = ""; go(140); H.eq(ch(20), nil, "a deleted one")
-    E.engineMode.CurrentPopup.value = "Something"; go(40, { 2, 4, 9000 }); H.eq(pic.mix.pop, true, "a window is open"); H.almost(m.tracks[4].Volume.value, 4000 / 16383, "hands off", 1e-6)
+    E.engineMode.CurrentPopup.value = "Progress"; go(40, { 2, 4, 9000 }); H.eq(pic.mix.pop, true, "another project comes"); H.almost(m.tracks[4].Volume.value, 4000 / 16383, "hands off", 1e-6)
     E.engineMode.CurrentPopup.value = nil; go(40, { 2, 4, 9000 }); H.eq(pic.mix.pop, false); H.eq(ch(4)[5], 9000, "and on again")
+    local first, arm = m.tracks[0].Name.value, m.tracks[4].RecArm.value
+    E.engineMode.CurrentPopup.value = "MPC Question"; m.tracks[0].Name.value = ""; go(40, { 2, 4, 5000 }); H.eq(pic.mix.pop, true, "a question before there is a project"); H.almost(m.tracks[4].Volume.value, 9000 / 16383, "hands off", 1e-6)
+    m.tracks[0].Name.value = first; go(140, { 2, 4, 5000 }, { 10, 4, arm and 0 or 1 }); H.eq(pic.mix.pop, false, "a window over a project does not stop anything"); H.eq(ch(4)[5], 5000); H.ne(m.tracks[4].RecArm.value, arm, "record arm")
+    E.engineMode.CurrentPopup.value = nil; go(40, { 2, 4, 9000 }, { 10, 4, arm and 1 or 0 })
     run(200); H.eq(pic.mix, nil, "nobody looks any more"); H.eq(w.errors(), nil, "no errors")
   end
 end)
@@ -453,7 +464,7 @@ H.test("the clip matrix of the web page: slots, launching, rows, settings that s
     go(8, { 32, 0, 6425 }); H.eq(bpm, 128.5); go(8, { 32, 0, 100 }); H.eq(bpm, 128.5)
     plugin = "reads"; go(60, { 31, 0, 0 }); H.eq(now.fixedLengthRecording, 1, "cannot save: hands off"); H.eq(pic.mix.say[2], "The MPC could not save its settings first, so nothing was changed.")
     plugin = false; go(60, { 31, 0, 0 }); H.eq(now.fixedLengthRecording, 1); H.eq(pic.mix.clip.set, nil, "an older plugin: no settings"); H.eq(pic.mix.clip.q, nil)
-    n = #log; E.engineMode.CurrentPopup.value = "Something"; go(8, { 29, 2, 3 }, { 30, 3, 0 }, { 31, 7, 1 }, { 32, 0, 5000 }); H.eq(#log, n, "a window is open: hands off"); H.eq(bpm, 128.5); E.engineMode.CurrentPopup.value = nil
+    n = #log; E.engineMode.CurrentPopup.value = "Progress"; go(8, { 29, 2, 3 }, { 30, 3, 0 }, { 31, 7, 1 }, { 32, 0, 5000 }); H.eq(#log, n, "no project: hands off"); H.eq(bpm, 128.5); E.engineMode.CurrentPopup.value = nil
     run(200); todo = MM.mixops({ 1, 0, 8 }); run(60); H.eq(pic.mix.clip, nil, "nobody looks any more"); H.eq(w.errors(), nil, "no errors")
   end
 end)
@@ -537,7 +548,7 @@ H.test("the panel beside the clips: a clip, its row, the arrangement", function(
   at = { 0, 0 }; go(40); H.eq(one("arr"), "0 0 15360 1 8670 23040 4 960", "loop and punch in pulses"); set(12, 1); H.eq(loop, true); H.eq(pic.mix.clip.one.arr[1], 1); set(6, 3840); set(5, 960); H.eq(arr[1] .. " " .. arr[2], "960 3840"); set(5, 3840); H.eq(arr[1], 960)
   set(13, 0); H.eq(arr[3], 0); set(14, 3840 + 960 + 5); H.eq(log[#log], "in 2 2 5"); set(15, 7680); H.eq(log[#log], "in 2 2 5", "not before punch in"); H.eq(pic.mix.say[2], "Punch in has to be before punch out."); set(15, 11520); H.eq(log[#log], "out 4 1 0")
   n = #sent + #log; set(0, 1); set(24, 5); H.eq(#sent + #log, n, "neither a clip nor a row"); at = { 2, 3 }; go(20); set(12, 0); H.eq(loop, true, "and the other way round")
-  E.engineMode.CurrentPopup.value = "Something"; set(0, 1); H.eq(#sent + #log, n, "a window is open: hands off"); E.engineMode.CurrentPopup.value = nil
+  E.engineMode.CurrentPopup.value = "Progress"; set(0, 1); H.eq(#sent + #log, n, "no project: hands off"); E.engineMode.CurrentPopup.value = nil
   old = true; go(100); H.eq(one("clip") or one("row"), nil, "an older plugin"); set(0, 1); old = false; at = nil; for _ = 1, 4 do go(50) end H.eq(pic.mix.clip.one, nil, "nobody looks at it")
   H.eq(w.S.mix.clip.bad, nil, "none in the panel"); H.eq(w.errors(), nil, "no errors")
 end)

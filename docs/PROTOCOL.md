@@ -37,7 +37,7 @@ Channels: 0-127 tracks, 128-135 submixes, 136-139 returns, 140-155 outputs. The 
 
 | Field | Meaning |
 | --- | --- |
-| `pop` | a window is open on the MPC: nothing is read or changed |
+| `pop` | there is no project, or another one is loaded: nothing is read or changed ([why](WINDOWS.md)) |
 | `play`, `rec`, `dub` | the sequencer runs; record is on; overdub is on |
 | `done`, `sel` | all channels were looked for once; the selected track, -1 = not known |
 | `ch` | per channel `[id, name, color, type, volume, pan, send 1, 2, 3, 4, flags, automation]`, -1 = does not exist. Tracks have one more: `[monitor, input port, input channel, output port, output channel, Send To]`, `null` = not known; on audio tracks only the monitor. Send To: 0 none, the track + 1, -1 = not clear. Input channel: 0 = all, 1-16. Output channel: 0-15, 16 = off. Ports: `0x7FFFFFFE` global, `FD` all, `FC` none, `FA` pads, `F9` keyboard, `F6` DIN, `FB` DAW, `F5` as input Pitch to MIDI, `F5` and `F4` as output none; any other number is a hash of the name of a connected device; `/api/ports` lists them as `{"in":{"<number>":"<name>"},"out":{...}}`. Flags: 1 mute, 2 solo, 4 arm; 8, 16, 32 = the channel has that switch |

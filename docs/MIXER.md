@@ -72,9 +72,9 @@ See [Install](../README.md#install). The templates of `+ Track` are in `MPC Docu
 - Two channels of the same name have no meter, rename one of them.
 - The meters of the outputs need the Live Output Recorder. On the Live III it is loaded after switching on only with the patch *restore addins
   after a reboot* of OpenMPC. Without the patch `Outputs` says that it hears no sound. Everything else here works without it.
-- While a window is open on the MPC, the mixer waits until it is closed. Only the window of a single effect does not stop it.
+- While a project is made or loaded on the MPC, everything here waits. Other windows on the MPC stop nothing. [Why](WINDOWS.md).
 - Changes made on the MPC show up right away for the channels on the screen, a moment later for the others.
-- Messages show in the line at the bottom. It is always there, so nothing on the page moves.
+- Messages show at the top, over the page, so nothing on it moves.
 - Insert effects can be switched on and off here, not loaded or removed. The outputs show none.
 - Changes of audio inputs, outputs, audio monitors and Send To cannot be taken back with Undo on the MPC.
 - Something does not work? `Log` in the `Settings` of the clips, or `http://<address of the MPC>:8616/webmixer/log.html`, shows the versions and messages.

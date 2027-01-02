@@ -432,7 +432,7 @@
       b.classList.toggle('on', !!on); b.classList.toggle('armed', x > 1 && !!on && !mix.play); sets(b, 'aria-pressed', String(!!on));
     }
     if (mix.say) {
-      if (said !== null && mix.say[0] !== said) { asked = -1e9; if (!/^Close the window on the MPC/.test(mix.say[1])) { failed = mix.say[1]; failedAt = performance.now(); } }   // that one the page says itself, as long as it is true
+      if (said !== null && mix.say[0] !== said) { asked = -1e9; if (!/^There is no project on the MPC/.test(mix.say[1])) { failed = mix.say[1]; failedAt = performance.now(); } }   // that one the page says itself, as long as it is true
       said = mix.say[0];
     }
     $('mx-add').hidden = !mix.say;
@@ -635,7 +635,7 @@
     if (Live.data && Live.data.mix) Clips.take(Live.data.mix, strips);
     if (open) ask();
   }
-  // While a window is open on the MPC nothing can be changed there: the controls are locked. Views, transport and recorders go on.
+  // Without a project on the MPC nothing can be changed there: the controls are locked. Views, transport and recorders go on.
   let locked = false, told = { text: '', at: 0 };
   function lock(x) {
     if (x === locked) return;
@@ -648,14 +648,14 @@
     if (document.hidden) return;
     const st = Live.status, mix = Live.data && Live.data.mix, old = st === 'on' && (!mix || view !== 'mixer' && !Clips.there()) && performance.now() - since > 4000;
     const text = st === 'connecting' ? 'Looking for the MPC...' : st === 'lost' ? 'No connection to the MPC. It is tried again all the time.'
-      : old ? 'The MPC does not send ' + (mix ? 'clip' : 'mixer') + ' data. The script WebMixer.lua there is from another version, run the installer again.' : mix && mix.pop ? 'A window is open on the MPC. This page waits until it is closed.' : mix || strips.size && performance.now() - since < 2000 ? '' : 'Reading the channels...';
+      : old ? 'The MPC does not send ' + (mix ? 'clip' : 'mixer') + ' data. The script WebMixer.lua there is from another version, run the installer again.' : mix && mix.pop ? 'A project is made or loaded on the MPC. This page waits for it.' : mix || strips.size && performance.now() - since < 2000 ? '' : 'Reading the channels...';
     if (failed && performance.now() - failedAt > 10000) failed = '';
     let say = text || failed;
     if (say) { if (say !== told.text) told = { text: say, at: performance.now() }; }
     else if (told.text && !/^(Looking|Reading)/.test(told.text) && performance.now() - told.at < 4000) say = told.text;   // long enough to be read; the controls are free already
     else told = { text: '', at: 0 };
     if ($('mx-note').textContent !== say) $('mx-note').textContent = $('mx-note').title = say;
-    $('mx-note').classList.toggle('none', !say);              // its place at the bottom stays, nothing moves
+    $('mx-note').classList.toggle('none', !say);
     $('mixer').classList.toggle('wait', !!text);
     lock(st !== 'on' || !!(mix && mix.pop));
   }

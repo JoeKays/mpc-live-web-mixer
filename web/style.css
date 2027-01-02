@@ -43,8 +43,8 @@ p{margin:4px 0}
 @keyframes mx-arm{to{opacity:.45}}
 @media(prefers-reduced-motion:reduce){#mixer #mx-go .armed{animation:none}}
 #mixer #mx-groups button.on{border-color:#e8ebee}
-#mx-note{box-sizing:border-box;margin:0;height:26px;padding:0 12px;font-size:13px;line-height:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#f0b83a;color:#17191b;flex:none}
-@media(max-width:600px){#mx-note{height:34px;padding:2px 8px;font-size:12px;line-height:15px;white-space:normal}}
+/* over the page, it takes no room and no taps */
+#mx-note{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100% - 16px);margin:0;padding:8px 14px;border-radius:8px;font-size:13px;line-height:18px;background:#f0b83a;color:#17191b;box-shadow:0 3px 14px #000b;pointer-events:none;z-index:20}
 #mx-body{flex:1;min-height:0;position:relative}
 #mx-scroll{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#4a5055 #0b0c0d}
 #mx-strips{display:flex;gap:2px;width:max-content;height:100%;position:relative}
@@ -186,7 +186,6 @@ p{margin:4px 0}
 /* fingers only, and little room: no scroll bar, the yellow line lies over the bottom, one wide button instead of [-] list [+], the number of the fader last */
 .own #mx-scroll{scrollbar-width:none}
 .own #mx-scroll::-webkit-scrollbar{display:none}
-.own #mx-note{position:absolute;left:0;right:0;bottom:0;z-index:9}
 #mixer.own .mx-to .steps button{display:none}
 .own .mx-pan{position:relative;padding:1px 3px 0}
 .own .mx-pan .bar{height:16px}

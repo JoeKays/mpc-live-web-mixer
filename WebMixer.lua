@@ -9,6 +9,7 @@ local CFG = {
   timerMs = 20,
   -- the view of an effect stays open while somebody works in it, that is no window to wait for
   noPopup = { [""] = true, ["No Popup"] = true, ["Insert Effect Parameter Edit"] = true },
+  busy = { ["New Project"] = true, ["Progress"] = true },   -- no project yet, or another one comes: docs/WINDOWS.md
 }
 local FULL = 16383
 local SETTER = { Pan = "SetPan", Send1 = "SetSend1", Send2 = "SetSend2", Send3 = "SetSend3", Send4 = "SetSend4" }
@@ -38,10 +39,21 @@ local function setv(p, v)
   return (pcall(function() p.value = v end))
 end
 
-local function popupOpen()
+local function popupOpen()                            -- -> is one open, its name
   local v
   pcall(function() v = mpc.engineMode.CurrentPopup.value end)
-  return v ~= nil and not CFG.noPopup[tostring(v)]
+  return v ~= nil and not CFG.noPopup[tostring(v)], tostring(v)
+end
+
+-- A window does no harm, a missing project does: some calls end the MPC then, and pcall does not catch that (docs/WINDOWS.md).
+-- Right after the start there can be a question before "New Project", then no track has a name yet.
+local function noProject()
+  if not popupOpen() then return false end
+  local v, n
+  pcall(function() v = mpc.engineMode.CurrentPopup.value end)
+  if CFG.busy[tostring(v)] then return true end
+  pcall(function() n = mpc.tracks.normalTracks[0].Name.value end)
+  return type(n) ~= "string" or not n:find("%S")
 end
 
 local function q(v)                                  -- property value 0..1 -> 0..16383
@@ -613,7 +625,7 @@ S.newtrack = (function()
       return t, n
     end
     local function free()
-      if env.popup() then tell("Close the window on the MPC first.") return false end
+      if env.busy() then tell("There is no project on the MPC yet.") return false end
       return not N.made                                    -- still busy with the last one
     end
     function N.missing(path) return select(2, env.lib.read(path)) == "none" end     -- true only when that is certain
@@ -641,9 +653,10 @@ S.newtrack = (function()
       if N.missing(file) then tell("There is no " .. name .. " template yet, save one in the mixer.") return end
       -- LoadTrack replaces the CURRENT track (field log 27.12.), so: make an empty one, select it, look, then load.
       local _, before = names()
+      local open, window = env.popup()                     -- one that is open already has nothing to do with this track
       local ok, r = pcall(function() return mpc.tracks.CreateTrack(name) end)
       log("template: CreateTrack " .. name .. " -> " .. tostring(ok) .. " " .. tostring(r))
-      if ok and r ~= false then N.made = { kind = name, file = file, at = tick + 10, stop = tick + 150, before = before }
+      if ok and r ~= false then N.made = { kind = name, file = file, at = tick + 10, stop = tick + 150, before = before, window = open and window }
       else tell("The MPC could not create a " .. name .. " track.") end
     end
     function N.step(tick)                                  -- the steps after CreateTrack; loads only into the track it made
@@ -656,7 +669,9 @@ S.newtrack = (function()
         if env.done then env.done() end
         tell(text)
       end
-      if env.popup() then                                  -- wait: it may be the window that asks for a name
+      local open, window = env.popup()
+      if not open then q.window = nil end
+      if env.busy() or open and window ~= q.window then    -- wait: a new one may be asking for a name
         if tick < q.stop then return end
         return over(q.loaded and "Track " .. (q.id + 1) .. " is there, please check its name." or "A window is open on the MPC, nothing was loaded.")
       end
@@ -1171,7 +1186,7 @@ do
     X.effects()
   end
   function X.open(id, go)                                  -- selects the track, then go()
-    if popupOpen() then X.tell("Close the window on the MPC first.") return end
+    if noProject() then X.tell("There is no project on the MPC yet.") return end
     if X.current() ~= id then callm(mpc.tracks, "SetCurrentTrack", X.ch[id].raw) end
     X.jump = { id = id, go = go, at = tick + 5, stop = tick + 50 }
   end
@@ -1261,14 +1276,14 @@ do
   end
   local function tell(t) X.said, X.says = (X.said or 0) + 1, t; log("mixer: " .. t) end
   X.tell = tell
-  X.new = S.newtrack{ lib = S.lib, log = log, tell = tell, popup = popupOpen, done = function() X.find, X.done = 0, false end }
+  X.new = S.newtrack{ lib = S.lib, log = log, tell = tell, popup = popupOpen, busy = noProject, done = function() X.find, X.done = 0, false end }
   local function sum(t)
     local n = 0
     for i = 1, #t do n = (n * 31 + t:byte(i)) % 16381 end
     return n
   end
   local function seen(id, was)                             -- -> raw name, name; was = sum of the name the user saw: tracks move up when one goes
-    if popupOpen() then tell("Close the window on the MPC first.") return end
+    if noProject() then tell("There is no project on the MPC yet.") return end
     if X.new.made then tell("A new track is being made, try again in a moment.") return end
     if S.stem.active then tell("Stop the track recorder first.") return end
     local raw = get(strip(id) or {}, "Name")
@@ -1292,7 +1307,7 @@ do
   function X.output(id, code, cmd)                         -- 12 output: 1-8 submix, 9-24 output pair, 101-132 one output; 13 input, 14 monitor of an audio track
     local c, o = X.ch[id], X.o
     local page, what = c and c.key and o.page[c.key], cmd == 14 and "monitor" or cmd == 13 and "input" or "output"
-    if not c or popupOpen() or o.set ~= 1 or o.scan then return end
+    if not c or noProject() or o.set ~= 1 or o.scan then return end
     if cmd == 14 then
       if (o.map[c.key] or 0) >> 24 == 0 or code > 3 then return end
     elseif cmd == 13 then
@@ -1316,7 +1331,7 @@ do
   end
   function X.sendTo(id, x)                                 -- Send To: 0 none, else the track + 1
     local c, o, t = X.ch[id], X.o, X.ch[x - 1]
-    if not (c and c.midi and o.dest[c.key]) or popupOpen() or o.scan or x > 128 or x > 0 and not (t and t.midi and t.key) then return end
+    if not (c and c.midi and o.dest[c.key]) or noProject() or o.scan or x > 128 or x > 0 and not (t and t.midi and t.key) then return end
     local page, to = o.page[c.key] or -1, x > 0 and (o.page[t.key] or -1) or 0
     if page < 0 or to < 0 then tell("Send To cannot be changed: two channels have the same name.") return end
     local r = S.lib.setSendTo(page, c.key, x > 0 and to or nil, t and t.key)
@@ -1496,7 +1511,7 @@ do
   function K.clip(c, x)                                    -- x = row + action * 256
     local a, r = x >> 8, x & 255
     if not X.ch[c] or c > 127 then return end
-    if popupOpen() then tell("Close the window on the MPC first.") return end
+    if noProject() then tell("There is no project on the MPC yet.") return end
     local at = " track " .. (c + 1) .. " row " .. r
     local function go(f, ...) act(f .. at, callm(mpc.clipMatrix, f, ...)) end
     if a == 0 then
@@ -1528,7 +1543,7 @@ do
   end
   function K.line(r, x)                                    -- a whole row; x = action + 16 * the row to copy, or the count of rows the user saw
     local a, n = x & 15, x >> 4
-    if popupOpen() then tell("Close the window on the MPC first.") return end
+    if noProject() then tell("There is no project on the MPC yet.") return end
     local function go(f, ...) act(f .. " row " .. r, callm(mpc.clipMatrix, f, ...)) end
     if a == 0 then go("TriggerRow", r)
     elseif a == 7 then go("StopAllClips")
@@ -1587,7 +1602,7 @@ do
   local MARGIN = { [7] = "SetClipStart", [8] = "SetClipEnd", [9] = "SetClipLoopStart", [10] = "SetClipLoopEnd" }
   local OPENS = { [29] = "Copy Clip To Arrangment", [30] = "Grid View" }                 -- the names of the MPC, with its typo
   function K.change(f, c, r, x)                            -- docs/PROTOCOL.md, op 40
-    if popupOpen() then tell("Close the window on the MPC first.") return end
+    if noProject() then tell("There is no project on the MPC yet.") return end
     local at = r == 0 and " arrangement" or (c < 128 and f < 16 or f > 25) and " track " .. (c + 1) .. " row " .. r or " row " .. r
     local function set(what, v, got)                       -- the library did it, got = its status
       act(what .. at .. " = " .. v, got == 1, got)
@@ -1661,7 +1676,7 @@ do
   local KEYS = { [0] = "fixedLengthRecording", "NewClip.DefaultLengthBars", "clipRecordLaunch", "clipRecordTo", "recArmMode", "ClipMatrix.tapSlotSelects", "ClipMatrix.showArrangementInMatrix" }
   local MOST = { [0] = 1, 128, 3, 1, 1, 1, 1 }
   function K.setting(k, x)
-    if popupOpen() then tell("Close the window on the MPC first.") return end
+    if noProject() then tell("There is no project on the MPC yet.") return end
     if k == 7 then return act("SetMetronomeEnabled", callm(mpc.sequencer, "SetMetronomeEnabled", x ~= 0)) end
     if k == 8 then
       local _, now = callm(mpc.sequencer, "GetCountInEnable")
@@ -1695,7 +1710,7 @@ do
     if K.set and K.set[k] ~= x then log("clips: " .. KEYS[k] .. " is " .. K.set[k]) end
   end
   function K.tempo(x)                                      -- in 1/50 BPM
-    if popupOpen() or x < 1500 or x > 15000 then return end
+    if noProject() or x < 1500 or x > 15000 then return end
     act("SetBPM " .. x / 50, callm(mpc.sequencer, "SetBPM", x / 50))
     K.bpm = x / 50
   end
@@ -1724,9 +1739,9 @@ do
   end
   function X.step()
     if tick % 5 == 0 then X.playing() end
-    if tick % 5 == 1 or X.pop == nil then X.pop = popupOpen() end      -- the page locks its controls meanwhile
+    if tick % 5 == 1 or X.pop == nil then X.pop = noProject() end      -- the page locks its controls meanwhile
     if tick % (X.pop and 5 or 25) == 1 or X.sel == nil or X.sel < 0 then X.sel = X.current() end
-    if X.pop then return end                               -- a window is open on the MPC: hands off (LIMITATIONS L8)
+    if X.pop then return end                               -- no project: hands off
     K.step()
     X.outs()
     if not X.done or tick % 2 == 1 then                    -- are there new ones?
@@ -1841,7 +1856,7 @@ do
       return
     end
     if op == 41 then
-      if id < 128 and not popupOpen() then X.cool(id) end
+      if id < 128 and not noProject() then X.cool(id) end
       return
     end
     if op > 27 then return K.op(op, id, x) end
@@ -1860,7 +1875,7 @@ do
       if s and not S.stem.active then S.stem.call(3, s[1], x ~= 0 and 1 or 0) end
       return
     end
-    if not X.ch[id] or popupOpen() then return end
+    if not X.ch[id] or noProject() then return end
     local o = strip(id)
     if not o then return end
     if VALS[op - 1] then

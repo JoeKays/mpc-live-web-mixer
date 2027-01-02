@@ -99,7 +99,7 @@ launch, record arm or the metronome would jump back. So the library tells the MP
 
 - How far a clip is, and the blinking while a clip or a row waits, need the [library](https://github.com/JoeKays/mpc-live-library) in the version of this page.
   Without it, the page still shows what plays, records and stops.
-- While a window is open on the MPC, the clips, the mixer and all settings here are locked until it is closed. The views and the transport go on.
+- While a project is made or loaded on the MPC, the clips, the mixer and all settings here are locked. The views and the transport go on.
 - Submixes, returns and outputs have no clips here.
 - Not on this page: the time signature of a clip, the name of a row, and the settings of Copy Clip To Arrangement. The panel opens the windows
   of the MPC for the clip.
